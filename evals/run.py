@@ -25,10 +25,10 @@ REPEAT_TEMPERATURE = 0.7  # seed 0 is the real setting, temperature 0; other see
 NEAR = 3  # a comment may stand this many lines away from the bug
 
 
-def hits(comment: dict, bug: dict, words: list[str], clean: Path) -> bool:
-    """A test is right if the clean twin passes it. A comment without one has to stand at the bug and name it."""
-    if comment.get("test"):
-        return run_test(clean, comment["test"]).state == "passed"
+def hits(comment: dict, bug: dict, words: list[str]) -> bool:
+    """A comment has found the bug if it stands there and names it, or if the clean twin passes its test."""
+    if comment.get("test_holds"):
+        return True
     near = bug["first"] - NEAR <= comment["line"] <= bug["last"] + NEAR
     same_file = Path(comment["file"]).name == Path(bug["file"]).name  # some write b/parcelkit/pricing.py
     return same_file and near and any(w in comment["problem"].lower() for w in words)
@@ -63,7 +63,10 @@ def main() -> None:
                     out = answer(args.system, pr, place, model(args.seed, temperature))
                 except Exception as error:  # a crash counts as a silent reviewer, and is written down
                     out = {"comments": [], "error": f"{type(error).__name__}: {error}"}
-                found = [c for c in out["comments"] if buggy and hits(c, place["bug"], pr["words"], clean)]
+                for c in out["comments"]:
+                    if c.get("test"):  # a test that fails on right code as well proves nothing
+                        c["test_holds"] = run_test(clean, c["test"]).state == "passed"
+                found = [c for c in out["comments"] if buggy and hits(c, place["bug"], pr["words"])]
             row = {
                 "id": pr["id"],
                 "title": pr["title"],
