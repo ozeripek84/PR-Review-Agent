@@ -3,11 +3,12 @@
 import pytest
 from build import build
 from prs import DEV, TEST
+from prs2 import TEST2
 
 from pr_review.sandbox import run_test
 
 
-@pytest.mark.parametrize("pr", DEV + TEST, ids=lambda p: p["id"])
+@pytest.mark.parametrize("pr", DEV + TEST + TEST2, ids=lambda p: p["id"])
 def test_the_hidden_test_tells_the_twins_apart(pr, tmp_path):
     clean, bad = build(pr, False, tmp_path / "clean"), build(pr, True, tmp_path / "bad")
     assert run_test(clean["after"], pr["test"]).state == "passed"

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from build import build
 from prs import DEV, TEST
+from prs2 import TEST2
 
 from pr_review import config
 from pr_review.baselines import one_prompt
@@ -18,6 +19,7 @@ from pr_review.llm import model
 from pr_review.review import review
 from pr_review.sandbox import run_test
 
+SETS = {"dev": DEV, "test": TEST, "test2": TEST2}
 RESULTS = Path(__file__).parent / "results"
 REPEAT_TEMPERATURE = 0.7  # seed 0 is the real setting, temperature 0; other seeds are repeats with dice
 NEAR = 3  # a comment may stand this many lines away from the bug
@@ -41,7 +43,7 @@ def answer(system: str, pr: dict, place: dict, llm) -> dict:
 def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument("--system", choices=("proof", "no_proof", "one_prompt"), required=True)
-    args.add_argument("--set", choices=("dev", "test"), default="dev")
+    args.add_argument("--set", choices=SETS, default="dev")
     args.add_argument("--seed", type=int, default=0)
     args.add_argument("--only", nargs="*")
     args.add_argument("--part", default="0/1", help="1/4 is the second of four parts, for machines with a time limit")
@@ -49,7 +51,7 @@ def main() -> None:
     temperature = REPEAT_TEMPERATURE if args.seed else 0
     rows = []
     part, parts = map(int, args.part.split("/"))
-    for pr in (DEV if args.set == "dev" else TEST)[part::parts]:
+    for pr in SETS[args.set][part::parts]:
         if args.only and pr["id"] not in args.only:
             continue
         for buggy in (False, True):
