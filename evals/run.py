@@ -25,7 +25,8 @@ NEAR = 3  # a comment may stand this many lines away from the bug
 def hits(comment: dict, bug: dict, words: list[str]) -> bool:
     """A comment has found the bug if it stands there and talks about it."""
     near = bug["first"] - NEAR <= comment["line"] <= bug["last"] + NEAR
-    return comment["file"] == bug["file"] and near and any(w in comment["problem"].lower() for w in words)
+    same_file = Path(comment["file"]).name == Path(bug["file"]).name  # some write b/parcelkit/pricing.py
+    return same_file and near and any(w in comment["problem"].lower() for w in words)
 
 
 def answer(system: str, pr: dict, place: dict, llm) -> dict:
