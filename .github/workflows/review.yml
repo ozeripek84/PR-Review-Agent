@@ -1,0 +1,57 @@
+# The agent reviews the pull requests of this repository. Two jobs, for a reason: the first one runs
+# code from the pull request and may only read. The second one may write, and waits for a person.
+name: Review
+on:
+  pull_request:
+    paths: ["**.py"]
+permissions: {}
+jobs:
+  draft:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      comments: ${{ steps.review.outputs.comments }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}  # the reviewer itself is never taken from the pull request
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - name: Start the model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sleep 5
+          curl -fs localhost:11434/api/version || (nohup ollama serve > ollama.log 2>&1 &)
+          for i in $(seq 30); do curl -fs localhost:11434/api/version && break; sleep 2; done
+          ollama pull qwen3.5:4b
+      - id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run pr-review ${{ github.repository }} ${{ github.event.number }} --save drafts.json | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "comments=$(python3 -c 'import json; print(len(json.load(open("drafts.json"))["comments"]))')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with: {name: drafts, path: drafts.json}
+  post:
+    needs: draft
+    if: needs.draft.outputs.comments != '0'
+    runs-on: ubuntu-latest
+    environment: post-review  # GitHub stops here until a person has pressed the button
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v7
+        with: {name: drafts}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run pr-review --post drafts.json

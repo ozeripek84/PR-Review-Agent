@@ -28,7 +28,12 @@ def run_test(code: Path, test: str) -> Outcome:
         place = Path(folder) / "code"
         shutil.copytree(code, place, ignore=shutil.ignore_patterns(".git", "__pycache__", ".venv"))
         (place / "test_proof.py").write_text(test, encoding="utf-8")
-        env = {"PATH": os.defpath, "PYTHONPATH": str(place), "PYTHONDONTWRITEBYTECODE": "1", "HOME": folder}
+        env = {
+            "PATH": os.defpath,
+            "PYTHONPATH": os.pathsep.join((str(place), str(place / "src"))),
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "HOME": folder,
+        }
         command = [sys.executable, "-m", "pytest", "-q", "-x", "--tb=short", "-p", "no:cacheprovider"]
         try:
             done = subprocess.run(

@@ -16,6 +16,9 @@ dependencies = [
 openai = ["langchain-openai>=1.0"]
 anthropic = ["langchain-anthropic>=1.0"]
 
+[project.scripts]
+pr-review = "pr_review.github:main"
+
 [project.urls]
 Repository = "https://github.com/ozeripek84/PR-Review-Agent"
 
