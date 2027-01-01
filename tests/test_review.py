@@ -4,12 +4,12 @@ from langgraph.types import Command
 
 from pr_review.baselines import numbered
 from pr_review.change import changed_functions
-from pr_review.review import Proof, Reading, build, review, tidy, told, write_test
+from pr_review.review import Experiment, Reading, as_python, build, review, tidy, told, write_test
 from pr_review.sandbox import run_test
 
-FREE = ("", "delivery_price(5000, 'home')", "0")
-WRONG = ("", "delivery_price(5000, 'home')", "7")
-BROKEN = ("from parcelkit.nowhere import thing", "thing()", "0")
+FREE = ("", "delivery_price(5000, 'home')")
+PAID = ("", "delivery_price(4999, 'home')")
+BROKEN = ("from parcelkit.nowhere import thing", "thing()")
 
 
 def run(pr, buggy, model, tmp_path, **options):
@@ -27,18 +27,34 @@ def test_a_proven_bug_becomes_a_comment(scripted, free_delivery, tmp_path):
 
 
 def test_the_same_suspicion_about_clean_code_is_dropped(scripted, free_delivery, tmp_path):
-    model = scripted([(1, "50 euros exactly is not free")], [FREE] * 2)
-    out, _ = run(free_delivery, False, model, tmp_path)
-    assert out["comments"] == [] and out["dropped"][0]["why"] == "the test passed"
+    out, _ = run(free_delivery, False, scripted([(1, "50 euros exactly is not free")], [FREE] * 3), tmp_path)
+    assert out["comments"] == [] and out["dropped"][0]["why"] == "the promise is kept"
 
 
-def test_both_readings_have_to_agree(scripted, free_delivery, tmp_path):
-    out, _ = run(free_delivery, False, scripted([(1, "x")], [WRONG], value="0"), tmp_path / "a")
-    assert out["comments"] == [] and out["dropped"][0]["why"] == "a second reading expects 0"
-    out, _ = run(free_delivery, True, scripted([(1, "x")], [FREE], value="unknown"), tmp_path / "b")
-    assert out["comments"] == [] and out["dropped"][0]["why"] == "nobody promised this"
-    out, _ = run(free_delivery, True, scripted([(1, "x")], [FREE], value="2 - 2"), tmp_path / "c")
-    assert len(out["comments"]) == 1  # the same value may be written in another way
+def test_the_readings_decide_and_have_to_agree(scripted, free_delivery, tmp_path):
+    def why(values, folder, buggy=True):
+        out, _ = run(free_delivery, buggy, scripted([(1, "x")], [FREE] * 3, values), tmp_path / folder)
+        return out["dropped"][0]["why"] if out["dropped"] else "comment"
+
+    assert why(["0", "2 - 2"], "a") == "comment"  # the same value may be written in another way
+    assert why(["0", "390"], "b") == "two readings do not agree"
+    assert why(["7", "0"], "c", buggy=False) == "two readings do not agree"  # one wrong reading is not enough
+    assert why(["no promise"] * 3, "d") == "nobody promised this"
+    assert why(["a positive number"] * 3, "e") == "nobody promised this"
+
+
+def test_an_input_without_a_bug_leads_to_another_one(scripted, free_delivery, tmp_path):
+    model = scripted([(1, "50")], [PAID, FREE], ["390", "0", "0"])
+    out, _ = run(free_delivery, True, model, tmp_path)
+    assert len(out["comments"]) == 1
+
+
+def test_a_setup_that_crashes_proves_nothing(scripted, free_delivery, tmp_path):
+    bad = ("zone = ZONES['moon']", "delivery_price(5000, zone)")
+    out, _ = run(free_delivery, True, scripted([(1, "50")], [bad] * 3), tmp_path)
+    assert out["comments"] == [] and out["dropped"][0]["why"] == "no experiment that runs"
+    out, _ = run(free_delivery, True, scripted([(1, "50")], [("", "delivery_price(None, 'home')")] * 3), tmp_path / "b")
+    assert out["dropped"][0]["why"] == "no experiment that runs"  # nobody calls it with None
 
 
 def test_what_an_error_leaves_behind(tmp_path):
@@ -54,10 +70,10 @@ def test_a_broken_test_gets_one_repair(scripted, free_delivery, tmp_path):
     model = scripted([(1, "50")], [BROKEN, FREE])
     out, _ = run(free_delivery, True, model, tmp_path)
     assert len(out["comments"]) == 1
-    assert "did not run" in [text for schema, text in model.seen if schema is Proof][1]
-    model = scripted([(1, "50")], [BROKEN, BROKEN])
+    assert "did not run" in [text for schema, text in model.seen if schema is Experiment][1]
+    model = scripted([(1, "50")], [BROKEN] * 3)
     out, _ = run(free_delivery, True, model, tmp_path / "b")
-    assert out["comments"] == [] and out["dropped"][0]["why"] == "no test that runs"
+    assert out["comments"] == [] and out["dropped"][0]["why"] == "no experiment that runs"
 
 
 def test_without_proof_every_suspicion_is_a_comment(scripted, free_delivery, tmp_path):
@@ -108,25 +124,28 @@ def test_line_numbers_of_a_diff(free_delivery, tmp_path):
             assert text[int(row[:4]) - 1] == row[6:]
 
 
-def test_the_second_reading_sees_neither_the_code_nor_the_first_answer(scripted, free_delivery, tmp_path):
-    model = scripted([(1, "50")], [("", "delivery_price(5000, 'home')", "12 - 12")])
+def test_the_readings_see_neither_the_code_nor_what_it_gives(scripted, free_delivery, tmp_path):
+    model = scripted([(1, "50")], [FREE])
     run(free_delivery, True, model, tmp_path)
-    schema, text = model.seen[-1]
-    assert schema is Reading and "free for orders of 50 euros" in text and "ZONES" in text
-    assert "order_cents > 5000" not in text and "12 - 12" not in text and "ZONES[zone]" not in text
+    readings = [text for schema, text in model.seen if schema is Reading]
+    assert len(readings) == 2
+    for text in readings:
+        assert "free for orders of 50 euros" in text and "ZONES" in text
+        assert "order_cents > 5000" not in text and "The program gives" not in text and "ZONES[zone]" not in text
 
 
 def test_slips_of_the_pen_are_repaired():
-    def after(setup, look_at, expected):
-        return tuple(tidy(Proof(setup=setup, look_at=look_at, expected=expected), "shares").model_dump().values())
+    def after(setup, look_at):
+        return tuple(tidy(Experiment(setup=setup, look_at=look_at), "shares").model_dump().values())
 
-    fine = ("", "shares({})", "{}")
-    assert after(*fine) == fine
-    assert after("", "error(lambda: shares({}))", "{}") == fine  # a value is expected, not an error
-    assert after("shares({})", "1", "{}") == fine  # the call stood in the setup
-    wrapped = ("", "error(lambda: shares({}))", "'ValueError'")
-    assert after("", "shares({})", "ValueError") == after("", "shares({})", "ValueError('no')") == wrapped
-    assert after(*wrapped) == wrapped
-    assert after("", "error(lambda: shares({}))", "'no error'")[1].startswith("error(")
-    left = ("s = Stock()\nerror(lambda: s.shares(5))", "s.items", "{}")
+    fine = ("", "shares({})")
+    assert after(*fine) == after("", "error(lambda: shares({}))") == after("shares({})", "1") == fine
+    left = ("s = Stock()\nerror(lambda: s.shares(5))", "s.items")
     assert after(*left) == left  # what an error left behind is a fair question
+
+
+def test_values_of_a_reading():
+    assert as_python("ValueError('not enough')") == as_python("'ValueError'") == "'ValueError'"
+    assert as_python("unknown") == "'unknown'" and as_python("True") == "True"
+    assert as_python("No promise.") == as_python("a non-zero integer") == ""
+    assert "approx(" in write_test("m", "", "f()", "{'a': 0.33}") and "approx(" not in write_test("m", "", "f()", "33")
