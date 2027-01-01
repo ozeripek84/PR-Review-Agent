@@ -16,13 +16,12 @@ class Changed:
     before: str  # the old version, empty for a new function
     lines: list[int]  # numbers of the changed lines
     promise: str  # signature and docstring, without the code
+    outline: str  # the whole file in the same way: constants and promises, without the code
     callers: list[str] = field(default_factory=list)
 
     def numbered(self) -> str:
         rows = self.code.splitlines()
-        return "\n".join(
-            f"{n:4} {'+' if n in self.lines else ' '} {row}" for n, row in enumerate(rows, self.first)
-        )
+        return "\n".join(f"{n:4} {'+' if n in self.lines else ' '} {row}" for n, row in enumerate(rows, self.first))
 
 
 def _functions(source: str) -> dict[str, ast.FunctionDef]:
@@ -49,6 +48,20 @@ def _promise(source: str, node: ast.FunctionDef) -> str:
     return "\n".join(source.splitlines()[node.lineno - 1 : max(last, node.lineno)])
 
 
+def _outline(source: str) -> str:
+    """A file without the insides of its functions: imports, constants and promises."""
+    out = []
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            out.append(_promise(source, node))
+        elif isinstance(node, ast.ClassDef):
+            methods = [_promise(source, m) for m in node.body if isinstance(m, ast.FunctionDef)]
+            out.append("\n".join([source.splitlines()[node.lineno - 1], *methods]))
+        else:
+            out.append(_cut(source, node))
+    return "\n\n".join(out)
+
+
 def _is_test(name: Path) -> bool:
     return "tests" in name.parts or name.name.startswith("test_")
 
@@ -66,9 +79,7 @@ def changed_functions(before: Path, after: Path) -> list[Changed]:
         new, old = _source(path), _source(before / name)
         if new == old or _is_test(name):
             continue
-        moved = difflib.SequenceMatcher(
-            None, old.splitlines(), new.splitlines(), autojunk=False
-        ).get_opcodes()
+        moved = difflib.SequenceMatcher(None, old.splitlines(), new.splitlines(), autojunk=False).get_opcodes()
         touched = {n + 1 for op, _, _, a, b in moved if op != "equal" for n in range(a, max(b, a + 1))}
         was = _functions(old)
         for key, node in _functions(new).items():
@@ -88,6 +99,7 @@ def changed_functions(before: Path, after: Path) -> list[Changed]:
                     earlier,
                     lines,
                     _promise(new, node),
+                    _outline(new),
                     who,
                 )
             )

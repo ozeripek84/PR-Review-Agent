@@ -2,14 +2,15 @@ import pytest
 from langchain_core.messages import AIMessage
 from prs import DEV
 
-from pr_review.review import Proof, Suspicion, Suspicions, Verdict
+from pr_review.review import Proof, Reading, Suspicion, Suspicions
 
 
 class Scripted:
     """A language model with prepared answers, one list for each form."""
 
-    def __init__(self, suspicions=(), proofs=(), fair=True):
-        self.suspicions, self.proofs, self.fair, self.seen = list(suspicions), list(proofs), fair, []
+    def __init__(self, suspicions=(), proofs=(), value="0", promised=True):
+        self.suspicions, self.proofs, self.seen = list(suspicions), list(proofs), []
+        self.value, self.promised = value, promised
 
     def with_structured_output(self, schema, include_raw):
         outer = self
@@ -21,10 +22,10 @@ class Scripted:
                     found = [Suspicion(line=n, problem=p, example="") for n, p in outer.suspicions]
                     parsed = Suspicions(suspicions=found)
                 elif schema is Proof:
-                    parsed = Proof(test=outer.proofs.pop(0))
+                    parsed = Proof(**dict(zip(("setup", "look_at", "expected"), outer.proofs.pop(0), strict=True)))
                 else:
-                    assert schema is Verdict
-                    parsed = Verdict(reason="", passes=outer.fair)
+                    assert schema is Reading
+                    parsed = Reading(reason="", promised=outer.promised, value=outer.value)
                 return {"parsed": parsed, "raw": AIMessage("")}
 
         return Form()

@@ -34,7 +34,7 @@ def top(''')],
     dict(id="p3", title="Move items between two store rooms", file="stock.py",
          body="A store room can now hand items to another one.",
          edits=[('    def low(', '''    def move(self, other: "Stock", name: str, count: int) -> None:
-        """Moves items to another store room. Nothing changes if there are not enough."""
+        """Moves items to another store room. If there are not enough: ValueError, and nothing changes."""
         self.take(name, count)
         other.add(name, count)
 

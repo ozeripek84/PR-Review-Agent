@@ -24,6 +24,4 @@ def hours_since(events: list[tuple], now: datetime) -> float | None:
 
 def find(db: sqlite3.Connection, code: str) -> list[tuple]:
     """All events of one parcel from the database, oldest first."""
-    return db.execute(
-        "SELECT time, place, status FROM events WHERE code = ? ORDER BY time", (code,)
-    ).fetchall()
+    return db.execute("SELECT time, place, status FROM events WHERE code = ? ORDER BY time", (code,)).fetchall()

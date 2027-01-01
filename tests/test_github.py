@@ -9,6 +9,7 @@ COMMENT = {
     "file": "a/price.py",
     "line": 7,
     "problem": "50 euros is not free.",
+    "fact": "`f(50)` gives 4, it should give 0.",
     "test": "def test_it():\n    assert 0\n",
 }
 
@@ -17,15 +18,13 @@ def test_the_review_neither_approves_nor_blocks():
     sent = github.payload("abc", [COMMENT])
     assert sent["event"] == "COMMENT" and sent["commit_id"] == "abc"
     assert sent["comments"][0]["path"] == "a/price.py" and sent["comments"][0]["line"] == 7
-    assert sent["comments"][0]["body"].startswith("50 euros is not free.")
+    assert sent["comments"][0]["body"].startswith("`f(50)` gives 4")
     assert "assert 0" in sent["comments"][0]["body"]
 
 
 def _git(*args, cwd):
     who = ("-c", "user.name=t", "-c", "user.email=t@example.com")
-    return subprocess.run(
-        ["git", *who, *args], cwd=cwd, check=True, capture_output=True, text=True
-    ).stdout.strip()
+    return subprocess.run(["git", *who, *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
 @pytest.fixture

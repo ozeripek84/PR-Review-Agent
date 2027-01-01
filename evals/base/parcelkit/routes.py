@@ -5,9 +5,7 @@ def distance(a: tuple[float, float], b: tuple[float, float]) -> float:
     return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
 
 
-def nearest_first(
-    start: tuple[float, float], stops: list[tuple[float, float]]
-) -> list[tuple[float, float]]:
+def nearest_first(start: tuple[float, float], stops: list[tuple[float, float]]) -> list[tuple[float, float]]:
     """Always drives to the nearest stop that is left. Does not change the list it was given."""
     left, here, route = list(stops), start, []
     while left:

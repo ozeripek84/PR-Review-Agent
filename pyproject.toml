@@ -30,7 +30,7 @@ build-backend = "hatchling.build"
 packages = ["src/pr_review"]
 
 [tool.ruff]
-line-length = 108
+line-length = 120
 target-version = "py312"
 extend-exclude = ["*.ipynb"]
 

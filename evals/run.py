@@ -72,9 +72,7 @@ def main() -> None:
             }
             rows.append(row)
             kind, seen = "BUG  " if buggy else "clean", "found" if found else "-    "
-            print(
-                pr["id"], kind, seen, f"noise {row['noise']}, {row['seconds']}s", row["error"], flush=True
-            )
+            print(pr["id"], kind, seen, f"noise {row['noise']}, {row['seconds']}s", row["error"], flush=True)
             for c in row["comments"]:
                 print("     comment", c["line"], c["problem"][:200], flush=True)
             for d in row["dropped"]:
@@ -90,9 +88,7 @@ def main() -> None:
     folder.mkdir(parents=True, exist_ok=True)
     doc = {"system": args.system, "model": config.LLM_MODEL, "seed": args.seed, "temperature": temperature}
     doc["rows"] = rows
-    (folder / f"{args.system}__{args.seed}.json").write_text(
-        json.dumps(doc, indent=1, ensure_ascii=False) + "\n"
-    )
+    (folder / f"{args.system}__{args.seed}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":

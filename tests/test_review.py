@@ -4,14 +4,12 @@ from langgraph.types import Command
 
 from pr_review.baselines import numbered
 from pr_review.change import changed_functions
-from pr_review.review import Proof, Verdict, build, review
+from pr_review.review import Proof, Reading, build, review, told, write_test
 from pr_review.sandbox import run_test
 
-WRONG_TEST = """from parcelkit.pricing import delivery_price
-def test_it():
-    assert delivery_price(5000, 'home') == 7
-"""
-BROKEN = "from parcelkit.nowhere import thing\ndef test_it():\n    assert thing()\n"
+FREE = ("", "delivery_price(5000, 'home')", "0")
+WRONG = ("", "delivery_price(5000, 'home')", "7")
+BROKEN = ("from parcelkit.nowhere import thing", "thing()", "0")
 
 
 def run(pr, buggy, model, tmp_path, **options):
@@ -20,26 +18,40 @@ def run(pr, buggy, model, tmp_path, **options):
 
 
 def test_a_proven_bug_becomes_a_comment(scripted, free_delivery, tmp_path):
-    model = scripted([(1, "50 euros exactly is not free")], [free_delivery["test"]])
+    model = scripted([(1, "50 euros exactly is not free")], [FREE])
     out, place = run(free_delivery, True, model, tmp_path)
     (comment,) = out["comments"]
-    assert comment["file"] == "parcelkit/pricing.py" and "assert" in comment["output"]
+    assert comment["file"] == "parcelkit/pricing.py"
+    assert comment["fact"] == "`delivery_price(5000, 'home')` gives 390, it should give 0."
     assert abs(comment["line"] - place["bug"]["first"]) <= 3
 
 
 def test_the_same_suspicion_about_clean_code_is_dropped(scripted, free_delivery, tmp_path):
-    model = scripted([(1, "50 euros exactly is not free")], [free_delivery["test"]] * 2)
+    model = scripted([(1, "50 euros exactly is not free")], [FREE] * 2)
     out, _ = run(free_delivery, False, model, tmp_path)
     assert out["comments"] == [] and out["dropped"][0]["why"] == "the test passed"
 
 
-def test_an_unfair_test_is_dropped(scripted, free_delivery, tmp_path):
-    out, _ = run(free_delivery, False, scripted([(1, "x")], [WRONG_TEST], fair=False), tmp_path)
-    assert out["comments"] == [] and out["dropped"][0]["why"] == "the test expects too much"
+def test_both_readings_have_to_agree(scripted, free_delivery, tmp_path):
+    out, _ = run(free_delivery, False, scripted([(1, "x")], [WRONG], value="0"), tmp_path / "a")
+    assert out["comments"] == [] and out["dropped"][0]["why"] == "a second reading expects 0"
+    out, _ = run(free_delivery, True, scripted([(1, "x")], [FREE], promised=False), tmp_path / "b")
+    assert out["comments"] == [] and out["dropped"][0]["why"] == "nobody promised this"
+    out, _ = run(free_delivery, True, scripted([(1, "x")], [FREE], value="2 - 2"), tmp_path / "c")
+    assert len(out["comments"]) == 1  # the same value may be written in another way
+
+
+def test_what_an_error_leaves_behind(tmp_path):
+    from prs import DEV
+
+    place = put(next(p for p in DEV if p["id"] == "p3"), True, tmp_path)
+    setup = "a, b = Stock({'box': 1}), Stock()\nerror(lambda: a.move(b, 'box', 5))"
+    done = run_test(place["after"], write_test("parcelkit.stock", setup, "b.items", "{}"))
+    assert done.state == "failed" and told(done.output) == "{'box': 5}"
 
 
 def test_a_broken_test_gets_one_repair(scripted, free_delivery, tmp_path):
-    model = scripted([(1, "50")], [BROKEN, free_delivery["test"]])
+    model = scripted([(1, "50")], [BROKEN, FREE])
     out, _ = run(free_delivery, True, model, tmp_path)
     assert len(out["comments"]) == 1
     assert "did not run" in [text for schema, text in model.seen if schema is Proof][1]
@@ -58,7 +70,7 @@ def test_nothing_is_posted_without_a_yes(scripted, free_delivery, tmp_path):
     start = {"title": "", "body": "", "before": str(place["before"]), "after": str(place["after"])}
     for n, (answer, posts) in enumerate([(False, 0), ("yes", 0), (True, 1)]):
         sent = []
-        model = scripted([(1, "50")], [free_delivery["test"]])
+        model = scripted([(1, "50")], [FREE])
         graph, thread = (
             build(model, sent.append, saver=InMemorySaver()),
             {"configurable": {"thread_id": str(n)}},
@@ -96,8 +108,9 @@ def test_line_numbers_of_a_diff(free_delivery, tmp_path):
             assert text[int(row[:4]) - 1] == row[6:]
 
 
-def test_the_judge_never_sees_the_code(scripted, free_delivery, tmp_path):
-    model = scripted([(1, "50")], [free_delivery["test"]])
+def test_the_second_reading_sees_neither_the_code_nor_the_first_answer(scripted, free_delivery, tmp_path):
+    model = scripted([(1, "50")], [("", "delivery_price(5000, 'home')", "12 - 12")])
     run(free_delivery, True, model, tmp_path)
     schema, text = model.seen[-1]
-    assert schema is Verdict and "free for orders of 50 euros" in text and "order_cents > 5000" not in text
+    assert schema is Reading and "free for orders of 50 euros" in text and "ZONES" in text
+    assert "order_cents > 5000" not in text and "12 - 12" not in text and "ZONES[zone]" not in text

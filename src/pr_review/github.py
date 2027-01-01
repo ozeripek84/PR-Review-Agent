@@ -29,9 +29,7 @@ def run(*command: str, cwd: Path | None = None, send: str | None = None) -> str:
 
 def fetch(repo: str, number: int, folder: Path) -> dict:
     """Title, description, and the code on disk before and after the change."""
-    pr = json.loads(
-        run("gh", "pr", "view", str(number), "-R", repo, "--json", "title,body,baseRefName,headRefOid")
-    )
+    pr = json.loads(run("gh", "pr", "view", str(number), "-R", repo, "--json", "title,body,baseRefName,headRefOid"))
     home = folder / "repo"
     run("gh", "repo", "clone", repo, str(home), "--", "--quiet")
     run("git", "fetch", "--quiet", "origin", f"pull/{number}/head", cwd=home)
@@ -48,9 +46,9 @@ def fetch(repo: str, number: int, folder: Path) -> dict:
 
 
 def body(comment: dict) -> str:
-    """What stands on GitHub: the problem first, then the test that anyone can run."""
+    """What stands on GitHub: the fact first, then the test that anyone can run."""
     return (
-        f"{comment['problem']}\n\n<details><summary>This test fails on the new code</summary>\n\n"
+        f"{comment['fact']}\n\n{comment['problem']}\n\n<details><summary>This test fails on the new code</summary>\n\n"
         f"```python\n{comment['test'].strip()}\n```\n\n</details>"
     )
 
@@ -61,9 +59,7 @@ def payload(commit: str, comments: list[dict]) -> dict:
         "commit_id": commit,
         "event": "COMMENT",
         "body": "Automatic review. Every comment below comes with a test that fails.",
-        "comments": [
-            {"path": c["file"], "line": c["line"], "side": "RIGHT", "body": body(c)} for c in comments
-        ],
+        "comments": [{"path": c["file"], "line": c["line"], "side": "RIGHT", "body": body(c)} for c in comments],
     }
 
 
@@ -77,9 +73,7 @@ def show(comments: list[dict]) -> str:
 
 
 def main() -> None:
-    args = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args.add_argument("repo", nargs="?")
     args.add_argument("number", nargs="?", type=int)
     args.add_argument("--save", type=Path)
@@ -106,7 +100,7 @@ def main() -> None:
         state = graph.invoke(pr, thread)
         print(show(state["comments"]))
         if args.save:
-            keys = ("file", "line", "problem", "test")
+            keys = ("file", "line", "problem", "fact", "test")
             draft = {"repo": args.repo, "number": args.number, "commit": commit}
             draft["comments"] = [{k: c[k] for k in keys} for c in state["comments"]]
             args.save.write_text(json.dumps(draft, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
