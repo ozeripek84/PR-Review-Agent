@@ -16,14 +16,17 @@ from pr_review import config
 from pr_review.baselines import one_prompt
 from pr_review.llm import model
 from pr_review.review import review
+from pr_review.sandbox import run_test
 
 RESULTS = Path(__file__).parent / "results"
 REPEAT_TEMPERATURE = 0.7  # seed 0 is the real setting, temperature 0; other seeds are repeats with dice
 NEAR = 3  # a comment may stand this many lines away from the bug
 
 
-def hits(comment: dict, bug: dict, words: list[str]) -> bool:
-    """A comment has found the bug if it stands there and talks about it."""
+def hits(comment: dict, bug: dict, words: list[str], clean: Path) -> bool:
+    """A test is right if the clean twin passes it. A comment without one has to stand at the bug and name it."""
+    if comment.get("test"):
+        return run_test(clean, comment["test"]).state == "passed"
     near = bug["first"] - NEAR <= comment["line"] <= bug["last"] + NEAR
     same_file = Path(comment["file"]).name == Path(bug["file"]).name  # some write b/parcelkit/pricing.py
     return same_file and near and any(w in comment["problem"].lower() for w in words)
@@ -41,21 +44,24 @@ def main() -> None:
     args.add_argument("--set", choices=("dev", "test"), default="dev")
     args.add_argument("--seed", type=int, default=0)
     args.add_argument("--only", nargs="*")
+    args.add_argument("--part", default="0/1", help="1/4 is the second of four parts, for machines with a time limit")
     args = args.parse_args()
     temperature = REPEAT_TEMPERATURE if args.seed else 0
     rows = []
-    for pr in DEV if args.set == "dev" else TEST:
+    part, parts = map(int, args.part.split("/"))
+    for pr in (DEV if args.set == "dev" else TEST)[part::parts]:
         if args.only and pr["id"] not in args.only:
             continue
         for buggy in (False, True):
             started = time.perf_counter()
             with tempfile.TemporaryDirectory() as folder:
-                place = build(pr, buggy, Path(folder))
+                place = build(pr, buggy, Path(folder) / "shown")
+                clean = build(pr, False, Path(folder) / "clean")["after"]
                 try:
                     out = answer(args.system, pr, place, model(args.seed, temperature))
                 except Exception as error:  # a crash counts as a silent reviewer, and is written down
                     out = {"comments": [], "error": f"{type(error).__name__}: {error}"}
-            found = [c for c in out["comments"] if buggy and hits(c, place["bug"], pr["words"])]
+                found = [c for c in out["comments"] if buggy and hits(c, place["bug"], pr["words"], clean)]
             row = {
                 "id": pr["id"],
                 "title": pr["title"],
@@ -88,7 +94,8 @@ def main() -> None:
     folder.mkdir(parents=True, exist_ok=True)
     doc = {"system": args.system, "model": config.LLM_MODEL, "seed": args.seed, "temperature": temperature}
     doc["rows"] = rows
-    (folder / f"{args.system}__{args.seed}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
+    name = f"{args.system}__{args.seed}" + (f"__{part}" if parts > 1 else "")
+    (folder / f"{name}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":

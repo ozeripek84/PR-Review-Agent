@@ -6,6 +6,7 @@ on:
       set: {description: "dev or test", default: dev}
       systems: {description: "JSON list", default: '["proof"]'}
       seeds: {description: "JSON list", default: "[0]"}
+      parts: {description: "JSON list, for example 0/4 to 3/4", default: '["0/1"]'}
       model: {default: "qwen3.5:9b"}
 permissions:
   contents: read
@@ -18,6 +19,7 @@ jobs:
       matrix:
         system: ${{ fromJSON(inputs.systems) }}
         seed: ${{ fromJSON(inputs.seeds) }}
+        part: ${{ fromJSON(inputs.parts) }}
     env:
       LLM_MODEL: ${{ inputs.model }}
     steps:
@@ -31,8 +33,8 @@ jobs:
           curl -fs localhost:11434/api/version || (nohup ollama serve > ollama.log 2>&1 &)
           for i in $(seq 30); do curl -fs localhost:11434/api/version && break; sleep 2; done
           ollama pull "$LLM_MODEL"
-      - run: uv run python -u evals/run.py --system ${{ matrix.system }} --set ${{ inputs.set }} --seed ${{ matrix.seed }}
+      - run: uv run python -u evals/run.py --system ${{ matrix.system }} --set ${{ inputs.set }} --seed ${{ matrix.seed }} --part ${{ matrix.part }}
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ inputs.set }}-${{ matrix.system }}-${{ matrix.seed }}
+          name: ${{ inputs.set }}-${{ matrix.system }}-${{ matrix.seed }}-${{ strategy.job-index }}
           path: evals/results/${{ inputs.set }}/

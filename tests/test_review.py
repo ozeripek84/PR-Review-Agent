@@ -39,7 +39,7 @@ def test_the_readings_decide_and_have_to_agree(scripted, free_delivery, tmp_path
 
     assert why(["0", "2 - 2"], "a") == "comment"  # the same value may be written in another way
     assert why(["0", "7", "0"], "b") == "comment"  # two of three
-    assert why(["0", "7", "390"], "c") == "the readings do not agree"
+    assert why(["0", "7", "390"] * 3, "c") == "the readings do not agree"
     assert why(["7", "0", "0"] * 3, "d", buggy=False) == "the promise is kept"  # one wrong reading is not enough
     assert why(["no promise"] * 6, "e") == "nobody promised this"
     assert why(["a positive number"] * 6, "f") == "nobody promised this"
@@ -150,6 +150,7 @@ def test_slips_of_the_pen_are_repaired():
 
     fine = ("", "shares({})")
     assert after(*fine) == after("", "error(lambda: shares({}))") == after("shares({})", "1") == fine
+    assert after("", "shares({}) == {}") == fine  # the value is asked for, not an opinion about it
     left = ("s = Stock()\nerror(lambda: s.shares(5))", "s.items")
     assert after(*left) == left  # what an error left behind is a fair question
 
