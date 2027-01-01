@@ -1,0 +1,18 @@
+# Runs the walkthrough from top to bottom with the real model and keeps the result for download.
+name: Notebook
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install -q nbconvert ipykernel
+      - run: jupyter nbconvert --to notebook --execute walkthrough.ipynb --output done.ipynb --ExecutePreprocessor.timeout=-1 --allow-errors
+      - uses: actions/upload-artifact@v7
+        with: {name: notebook, path: done.ipynb}

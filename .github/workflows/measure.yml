@@ -1,0 +1,38 @@
+# Runs the evaluation with a real language model on a free CPU runner. Started by hand.
+name: Measure
+on:
+  workflow_dispatch:
+    inputs:
+      set: {description: "dev or test", default: dev}
+      systems: {description: "JSON list", default: '["proof"]'}
+      seeds: {description: "JSON list", default: "[0]"}
+      model: {default: "qwen3.5:4b"}
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.systems) }}
+        seed: ${{ fromJSON(inputs.seeds) }}
+    env:
+      LLM_MODEL: ${{ inputs.model }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - name: Start the model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sleep 5  # the installer starts a service on some machines and not on others
+          curl -fs localhost:11434/api/version || (nohup ollama serve > ollama.log 2>&1 &)
+          for i in $(seq 30); do curl -fs localhost:11434/api/version && break; sleep 2; done
+          ollama pull "$LLM_MODEL"
+      - run: uv run python -u evals/run.py --system ${{ matrix.system }} --set ${{ inputs.set }} --seed ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.set }}-${{ matrix.system }}-${{ matrix.seed }}
+          path: evals/results/${{ inputs.set }}/
