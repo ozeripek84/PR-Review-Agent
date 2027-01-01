@@ -1,6 +1,7 @@
 from build import build as put
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
+from prs import DEV
 
 from pr_review.baselines import numbered
 from pr_review.change import changed_functions
@@ -77,6 +78,14 @@ def test_a_broken_test_gets_one_repair(scripted, free_delivery, tmp_path):
     assert out["comments"] == [] and out["dropped"][0]["why"] == "no experiment that runs"
 
 
+def test_a_look_at_something_that_does_not_exist_proves_nothing(scripted, tmp_path):
+    place = put(DEV[2], True, tmp_path)
+    setup = "a, b = Stock({'box': 1}), Stock()\nerror(lambda: a.move(b, 'box', 5))"
+    model = scripted([(21, "adds first")], [(setup, "b.coins"), (setup, "b.items")], [{}, {}])
+    out = review("t", "b", place["before"], place["after"], model)
+    assert out["comments"][0]["fact"].endswith("`b.items` gives {'box': 5}, it should give {}.")
+
+
 def test_without_proof_every_suspicion_is_a_comment(scripted, free_delivery, tmp_path):
     out, _ = run(free_delivery, False, scripted([(1, "a"), (2, "b")]), tmp_path, prove=False)
     assert len(out["comments"]) == 2
@@ -150,6 +159,6 @@ def test_values_of_a_reading():
     assert as_python("unknown") == "'unknown'" and as_python("True") == "True"
     assert as_python(390) == "390" and as_python([3, 2]) == "[3, 2]" and as_python(None) == "None"
     assert as_python('{"reason": "both days", "value": 2}') == as_python({"days": 2}, "days") == "2"
-    assert as_python({"home": 1.0}, "shares") == "{'home': 1.0}" and as_python("int") == ""
+    assert as_python({"home": 1.0}, "shares") == "{'home': 1.0}" and as_python("int") == "" and as_python("{2}") == "2"
     assert as_python("No promise.") == as_python("a non-zero integer") == ""
     assert "approx(" in write_test("m", "", "f()", "{'a': 0.33}") and "approx(" not in write_test("m", "", "f()", "33")

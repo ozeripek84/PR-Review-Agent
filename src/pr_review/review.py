@@ -156,7 +156,8 @@ def tidy(experiment: Experiment, function: str) -> Experiment:
     if inner := WRAPPED.match(look_at):
         look_at = inner[1]
     if function not in look_at and lines and re.match(rf"^[\w.()\[\]{{}}'\", :]*\b{function}\(", lines[-1]):
-        names = re.findall(r"^(\w+)\s*=", experiment.setup, re.M)
+        given = re.findall(r"^([\w, ]+?)\s*=(?!=)", experiment.setup, re.M)
+        names = re.findall(r"\w+", " ".join(given))
         if not any(re.search(rf"\b{n}\b", look_at) for n in names):
             look_at = lines.pop()  # the call stood in the setup, and look_at was only a value
     return Experiment(setup="\n".join(lines), look_at=look_at)
@@ -172,6 +173,8 @@ def as_python(value, function: str = "") -> str:
     if not isinstance(value, str):
         return repr(value)
     value = value.strip().strip("`")
+    if one := re.fullmatch(r"\{([^{}:,]+)\}", value):
+        value = one[1]  # {2} is meant as 2
     if "no promise" in value.lower():
         return ""
     if name := ERROR_NAME.match(value):
@@ -295,6 +298,10 @@ def build(model: BaseChatModel, post: Callable[[list[dict]], None] | None = None
                 retry += f"did not run:\n{outcome.output}"
                 continue
             got = told(outcome.output) if outcome.state == "failed" else "nothing, it never comes to an end"
+            state_only = name not in x.look_at and not x.look_at.isidentifier()  # box.items, after the call
+            if state_only and ERROR_NAME.match(got):
+                retry += f"did not run: {x.look_at} raises {got}. Use only names that are in the file."
+                continue
 
             # The readings see neither the code, nor what it gave, nor the suspicion. Each gets the same
             # facts in another order. The first value that two of three name is what should come out.
@@ -305,7 +312,7 @@ def build(model: BaseChatModel, post: Callable[[list[dict]], None] | None = None
             for parts in ((pull, f.outline, case), (case, whole), (f.promise, case, whole)):
                 reading = asked(Reading, JUDGE, "\n\n".join(parts))
                 value = as_python(reading.value, name) if reading else ""
-                if ERROR_NAME.match(value) and name not in x.look_at:
+                if ERROR_NAME.match(value) and state_only:
                     value = ""  # the error was caught in the setup, a look at the state afterwards raises nothing
                 if any(same(value, v) for v in values):
                     agreed = value
