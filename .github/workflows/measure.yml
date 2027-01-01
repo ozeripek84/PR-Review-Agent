@@ -6,7 +6,7 @@ on:
       set: {description: "dev or test", default: dev}
       systems: {description: "JSON list", default: '["proof"]'}
       seeds: {description: "JSON list", default: "[0]"}
-      model: {default: "qwen3.5:4b"}
+      model: {default: "qwen3.5:9b"}
 permissions:
   contents: read
 jobs:

@@ -1,7 +1,7 @@
 import os
 
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama")
-LLM_MODEL = os.getenv("LLM_MODEL", "qwen3.5:4b")
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen3.5:9b")
 LLM_TIMEOUT = 300  # seconds
 
 MAX_SUSPECTS = 3  # suspicions per changed function
