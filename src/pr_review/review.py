@@ -109,6 +109,8 @@ from {module} import *
 def error(call):
     try:
         return call()
+    except NameError:
+        raise  # the experiment itself is wrong
     except Exception as e:
         return type(e).__name__
 
