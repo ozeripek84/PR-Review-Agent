@@ -70,8 +70,10 @@ def main() -> None:
                 "seconds": round(time.perf_counter() - started, 1),
             }
             rows.append(row)
-            print(row["id"], "BUG  " if buggy else "clean", "found" if found else "-    ", f"noise {row['noise']}",
-                  f"{row['seconds']}s", row["error"], flush=True)  # fmt: skip
+            kind, seen = "BUG  " if buggy else "clean", "found" if found else "-    "
+            print(
+                pr["id"], kind, seen, f"noise {row['noise']}, {row['seconds']}s", row["error"], flush=True
+            )
             for c in row["comments"]:
                 print("     comment", c["line"], c["problem"][:200], flush=True)
             for d in row["dropped"]:
