@@ -8,6 +8,8 @@ say what it should give, and a third one decides if they differ. If two readings
 program gives another one, the suspicion becomes a comment. Nothing is posted before a person has said yes.
 """
 
+import contextlib
+import json
 import operator
 import re
 import tempfile
@@ -42,8 +44,8 @@ class Experiment(BaseModel):
 
 class Reading(BaseModel):
     reason: str = Field(description="what the promise says about this input, in one or two sentences")
-    value: str = Field(
-        description="the value, as Python, for example: 390 or [] or 'ValueError'. "
+    value: int | float | bool | list | dict | str | None = Field(
+        description='only the value, for example: 390 or [] or "ValueError" or "date(2027, 1, 4)". '
         "The words no promise if nobody promised anything about such an input"
     )
 
@@ -98,6 +100,7 @@ JUDGE = """Here is a Python file without its code: only names, constants and wha
 Which value must the expression have if every promise is kept? Nobody has checked the program, so do not
 guess what it does. Say what it has to do. If the promise is that an error is raised, the value is the name of
 the error, such as 'ValueError'. error(lambda: f(x)) in the setup means: f(x) was called and its error was caught.
+Then the question is only what the expression gives afterwards.
 
 Example. first(items: list[int]) promises "The first item, or 0 if the list is empty."
 Expression: first([])      reason: the list is empty, so the promise says 0          value: 0
@@ -117,10 +120,14 @@ def error(call):
         return type(e).__name__
 
 
+def as_list(value):  # (1, 2) and [1, 2] say the same
+    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value
+
+
 def test_it():
 {setup}
     got = error(lambda: {look_at})
-    assert got == {expected}, f"got {{got!r}}"
+    assert as_list(got) == as_list({expected}), f"got {{got!r}}"
 """
 
 NO_VALUE = "object()"  # equal to nothing, so the test fails and tells what the program gives
@@ -155,13 +162,22 @@ def tidy(experiment: Experiment, function: str) -> Experiment:
     return Experiment(setup="\n".join(lines), look_at=look_at)
 
 
-def as_python(value: str) -> str:
+def as_python(value, function: str = "") -> str:
     """The value of a reading as something that can stand in a test, or nothing."""
+    if isinstance(value, str) and value.strip().startswith("{"):  # a form inside the form
+        with contextlib.suppress(ValueError):
+            value = json.loads(value)
+    if isinstance(value, dict):
+        value = next((value[k] for k in ("value", "result", function) if k in value), value)
+    if not isinstance(value, str):
+        return repr(value)
     value = value.strip().strip("`")
     if "no promise" in value.lower():
         return ""
     if name := ERROR_NAME.match(value):
         return repr(name[1])
+    if value in ("int", "str", "float", "bool", "list", "dict", "date"):
+        return ""  # the kind of value is not a value
     if re.fullmatch(r"[A-Za-z_]\w*", value) and value not in ("True", "False", "None"):
         return repr(value)  # a word without its quotes
     try:
@@ -251,7 +267,7 @@ def build(model: BaseChatModel, post: Callable[[list[dict]], None] | None = None
 
         ask = f"{_about(state, f)}\n\nWhat the whole file promises\n\n{f.outline}"
         ask += f"\n\nSuspected bug in line {s['line']}: {s['problem']}\nExample: {s['example']}"
-        module, cost = imports(f.file), {"tokens": 0, "calls": 0}
+        module, cost, name = imports(f.file), {"tokens": 0, "calls": 0}, f.name.split(".")[-1]
         after, old = Path(state["after"]), Path(state["before"])
 
         def drop(why: str, **more) -> dict:
@@ -268,7 +284,7 @@ def build(model: BaseChatModel, post: Callable[[list[dict]], None] | None = None
             found = asked(Experiment, PROVE, ask + retry)
             if found is None:
                 break
-            x = tidy(found, f.name.split(".")[-1])
+            x = tidy(found, name)
             retry = f"\n\nYour last experiment\n{x.model_dump_json()}\n"
             if re.search(r"\bNone\b", x.setup + x.look_at) and "None" not in f.promise:
                 retry += "The function is not made for None. Use a value of the kind it is made for."
@@ -288,7 +304,9 @@ def build(model: BaseChatModel, post: Callable[[list[dict]], None] | None = None
             values, agreed = [], None
             for parts in ((pull, f.outline, case), (case, whole), (f.promise, case, whole)):
                 reading = asked(Reading, JUDGE, "\n\n".join(parts))
-                value = as_python(reading.value) if reading else ""
+                value = as_python(reading.value, name) if reading else ""
+                if ERROR_NAME.match(value) and name not in x.look_at:
+                    value = ""  # the error was caught in the setup, a look at the state afterwards raises nothing
                 if any(same(value, v) for v in values):
                     agreed = value
                     break

@@ -148,5 +148,8 @@ def test_slips_of_the_pen_are_repaired():
 def test_values_of_a_reading():
     assert as_python("ValueError('not enough')") == as_python("'ValueError'") == "'ValueError'"
     assert as_python("unknown") == "'unknown'" and as_python("True") == "True"
+    assert as_python(390) == "390" and as_python([3, 2]) == "[3, 2]" and as_python(None) == "None"
+    assert as_python('{"reason": "both days", "value": 2}') == as_python({"days": 2}, "days") == "2"
+    assert as_python({"home": 1.0}, "shares") == "{'home': 1.0}" and as_python("int") == ""
     assert as_python("No promise.") == as_python("a non-zero integer") == ""
     assert "approx(" in write_test("m", "", "f()", "{'a': 0.33}") and "approx(" not in write_test("m", "", "f()", "33")
