@@ -1,0 +1,1037 @@
+{
+ "system": "proof",
+ "model": "qwen3.5:9b",
+ "seed": 1,
+ "temperature": 0.7,
+ "rows": [
+  {
+   "id": "u01",
+   "title": "Extra fee for the islands",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 365,
+   "calls": 1,
+   "seconds": 19.5
+  },
+  {
+   "id": "u01",
+   "title": "Extra fee for the islands",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 19,
+    "last": 19
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 364,
+   "calls": 1,
+   "seconds": 14.6
+  },
+  {
+   "id": "u02",
+   "title": "Split a bill between friends",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 17,
+     "problem": "Division by zero: the function crashes if `people` is 0.",
+     "example": "share(100, 0)",
+     "function": "share",
+     "fact": "`share(0, 0)` gives 'ZeroDivisionError', it should give [].",
+     "test": "from pytest import approx\nfrom parcelkit.pricing import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    pass\n    got = error(lambda: share(0, 0))\n    assert as_list(got) == as_list([]), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:21: in test_it\n    assert as_list(got) == as_list([]), f\"got {got!r}\"\nE   AssertionError: got 'ZeroDivisionError'\nE   assert 'ZeroDivisionError' == []\nE    +  where 'ZeroDivisionError' = as_list('ZeroDivisionError')\nE    +  and   [] = as_list([])\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got 'ZeroDivisionError'\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+     "test_holds": false
+    }
+   ],
+   "dropped": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 20,
+     "problem": "The result list contains exactly `people` items, but the code assumes `rest < people`. When `cents % people == 0`, `rest` is 0 and the first part of the list becomes empty; this is valid but if `people` is 0 it crashes.",
+     "example": "share(100, 4)",
+     "why": "this function already has a proven bug"
+    }
+   ],
+   "error": "",
+   "tokens": 4432,
+   "calls": 8,
+   "seconds": 240.7
+  },
+  {
+   "id": "u02",
+   "title": "Split a bill between friends",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 20,
+    "last": 20
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 20,
+     "problem": "The function does not distribute the remainder (`rest`) from `divmod` among the friends. If `cents` is not evenly divisible by `people`, the sum of the returned list will be less than `cents`, violating the requirement 'No cent may get lost'.",
+     "example": "share(5, 2) returns [2, 2] (sum=4), but should return [3, 2] or [2, 3] to sum to 5.",
+     "function": "share",
+     "fact": "`share(5, 2)` gives [2, 2], it should give [3, 2].",
+     "test": "from pytest import approx\nfrom parcelkit.pricing import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    pass\n    got = error(lambda: share(5, 2))\n    assert as_list(got) == as_list([3, 2]), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:21: in test_it\n    assert as_list(got) == as_list([3, 2]), f\"got {got!r}\"\nE   AssertionError: got [2, 2]\nE   assert [2, 2] == [3, 2]\nE     \nE     At index 0 diff: 2 != 3\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got [2, 2]\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+     "test_holds": true
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 2241,
+   "calls": 4,
+   "seconds": 121.1
+  },
+  {
+   "id": "u03",
+   "title": "The cheapest zone",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "NameError: undefined name 'base_price'",
+     "example": "Calling cheapest(['zone_a', 'zone_b']) raises NameError because the local variable base_price used in the key argument is not defined.",
+     "why": "the promise is kept",
+     "setup": "",
+     "look_at": "cheapest([])",
+     "got": "'ValueError'",
+     "readings": [
+      "'ValueError'"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 3711,
+   "calls": 7,
+   "seconds": 190.4
+  },
+  {
+   "id": "u03",
+   "title": "The cheapest zone",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 19,
+    "last": 19
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "Incorrect implementation of docstring promise",
+     "example": "Input: ['zone_a', 'zone_b'] where both have the same lowest price. Expected: The first one ('zone_a'). Actual result: Depends on string lexicographical order (likely 'zone_a' if sorted, but logic is wrong for general pricing data). If zones were [{'name': 'A', 'price': 1}, {'name': 'B', 'price': 1}], min() would return based on string comparison of the dicts or fail if not strings. The function signature claims to take `list[str]` but the docstring implies the list contains zone objects with pricing data, or the caller passes a list of zone names that map to prices stored elsewhere. If the input is just zone names, the function returns the lexicographically smallest name, not necessarily the cheapest. This violates the docstring 'The zone with the lowest base price.'",
+     "function": "cheapest",
+     "fact": "After `zones = ['far', 'near']  # 'near' costs 690, 'far' costs 1290. 'near' is cheaper.`: `cheapest(zones)` gives 'far', it should give 'near'.",
+     "test": "from pytest import approx\nfrom parcelkit.pricing import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    zones = ['far', 'near']  # 'near' costs 690, 'far' costs 1290. 'near' is cheaper.\n    got = error(lambda: cheapest(zones))\n    assert as_list(got) == as_list('near'), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:21: in test_it\n    assert as_list(got) == as_list('near'), f\"got {got!r}\"\nE   AssertionError: got 'far'\nE   assert 'far' == 'near'\nE     \nE     - near\nE     + far\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got 'far'\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+     "test_holds": true
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 3765,
+   "calls": 6,
+   "seconds": 207.0
+  },
+  {
+   "id": "u04",
+   "title": "Write prices for people",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "The function returns incorrect output for values >= 100 cents because it does not pad the integer part with a leading zero when the value is between 0 and 9. For example, input 5 becomes '0.05 EUR' instead of '.05 EUR' or more likely, if the intention was to handle single digit euros like 50 cents -> '0.50', it currently outputs '0.50' which might be acceptable, but for 5 cents it outputs '0.05'. However, the docstring says '390 becomes 3.90 EUR', implying standard formatting. The real bug is for inputs < 100 where the integer part should be padded if the format expects no leading zero? No, standard is '0.50'. Let's re-read: '390 becomes 3.90'. 390 // 100 = 3. 390 % 100 = 90. Result '3.90'. Correct. Input 5: 5 // 100 = 0, 5 % 100 = 5. Result '0.05'. This seems correct for currency. But what about negative numbers? The type hint says `int`, but prices can be negative (refunds). If cents is -59, -59 // 100 = -1, -59 % 100 = 41 (in Python). Result '-1.41'. Correct mathematically for price formatting? Usually -1.41 is fine. But wait, description says 'Prices are shown in euros'. What if input is 5? '0.05 EUR'. Is that expected? Yes. What about 99 cents? '0.99 EUR'. Seems okay. What about the docstring example: 390 -> '3.90'. Correct. The only potential issue is if `cents` is not a multiple of 100, say 5 cents, it prints '.05' if integer division was different? No, Python's // is floor division. 5 // 100 = 0. So '0.05'. Is that the desired format? Usually yes. But wait, the docstring says ",
+     "example": "390 becomes '3.90 EUR' and 1205 becomes '12.05 EUR'.",
+     "why": "the promise is kept",
+     "setup": "",
+     "look_at": "as_euros(5)",
+     "got": "'0.05 EUR'",
+     "readings": [
+      "'0.05 EUR'"
+     ]
+    },
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "The function crashes or behaves unexpectedly if `cents` is negative because Python's modulo operator returns a positive result for negative operands (e.g., -59 % 100 = 41), leading to incorrect price representation like '-1.41' instead of the expected '-1.41' which might be correct, but let's check: -390 -> -3.90. -390 // 100 = -4? No, -390 // 100 = -4 in Python (floor division), -390 % 100 = 70. So '-4.70 EUR'. This is wrong! -390 cents should be -3.90 euros. The current implementation gives -4.70. This is a real bug.",
+     "example": "-390 becomes '-4.70 EUR' instead of '-3.90 EUR'",
+     "why": "the promise is kept",
+     "setup": "",
+     "look_at": "as_euros(-100)",
+     "got": "'-1.00 EUR'",
+     "readings": [
+      "'-1.00 EUR'"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 13588,
+   "calls": 19,
+   "seconds": 747.4
+  },
+  {
+   "id": "u04",
+   "title": "Write prices for people",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 19,
+    "last": 19
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "The function returns a string with only two digits after the decimal point (e.g., '3.90'), but it fails to handle cases where the input cents results in zero for the fractional part correctly in terms of formatting (though technically `cents % 100` works for 0 as well, e.g., 100 -> '.0' is wrong, should be '0'). However, the bigger issue is that it doesn't pad with a leading zero if cents < 100 but >= 0 (e.g., 5 cents becomes '.05' instead of '0.05'). This causes incorrect formatting for small amounts.",
+     "example": "Input: 5 -> Output: '.05 EUR' (expected: '0.05 EUR')",
+     "why": "the promise is kept",
+     "setup": "",
+     "look_at": "as_euros(390)",
+     "got": "'3.90 EUR'",
+     "readings": [
+      "",
+      "'3.90 EUR'"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 5830,
+   "calls": 9,
+   "seconds": 281.4
+  },
+  {
+   "id": "u05",
+   "title": "The next working day",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 23,
+     "problem": "The docstring states: 'The day itself if it is a working day, otherwise the first working day after it.' However, the function logic skips to the next working day even when the input `day` is already a working day. This contradicts the docstring.",
+     "example": "If today is Friday (a working day), calling this function should return Friday according to the docstring, but the code will skip to Monday.",
+     "why": "the promise is kept",
+     "setup": "from datetime import date\nHOLIDAYS = {date(2027, 1, 1), date(2027, 4, 2), date(2027, 12, 25)}\ndef is_working_day(day: date) -> bool:\n    return day not in HOLIDAYS\ndef next_working_day(day: date) -> date:\n    \"\"\"The day itself if it is a working day, otherwise the first working day after it.\"\"\"\n    while not is_working_day(day):\n        day += timedelta(days=1)\n    return day",
+     "look_at": "next_working_day(date(2027, 12, 25))",
+     "got": "datetime.date(2027, 12, 26)",
+     "readings": [
+      "date(2027, 12, 26)"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 6501,
+   "calls": 9,
+   "seconds": 348.4
+  },
+  {
+   "id": "u05",
+   "title": "The next working day",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 25,
+     "problem": "Logic Error",
+     "example": "Input: Saturday (non-working day), Expected: Monday (first working day after), Result: Sunday",
+     "function": "next_working_day",
+     "fact": "After `from datetime import date; import parcelkit.dates as dates; day = date(2027, 1, 9)`: `dates.next_working_day(day)` gives datetime.date(2027, 1, 10), it should give date(2027, 1, 9).",
+     "test": "from pytest import approx\nfrom parcelkit.dates import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    from datetime import date\n    import parcelkit.dates as dates\n    day = date(2027, 1, 9)\n    got = error(lambda: dates.next_working_day(day))\n    assert as_list(got) == as_list(date(2027, 1, 9)), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:23: in test_it\n    assert as_list(got) == as_list(date(2027, 1, 9)), f\"got {got!r}\"\nE   AssertionError: got datetime.date(2027, 1, 10)\nE   assert datetime.date(2027, 1, 10) == datetime.date(2027, 1, 9)\nE    +  where datetime.date(2027, 1, 10) = as_list(datetime.date(2027, 1, 10))\nE    +  and   datetime.date(2027, 1, 9) = as_list(datetime.date(2027, 1, 9))\nE    +    where datetime.date(2027, 1, 9) = <class 'datetime.date'>(2027, 1, 9)\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got datetime.date(2027, 1, 10)\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+     "test_holds": false
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 3358,
+   "calls": 6,
+   "seconds": 166.9
+  },
+  {
+   "id": "u06",
+   "title": "How many days are left",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "The calculation of remaining days is incorrect because the order of subtraction in `(today - arrived).days` yields a positive integer representing elapsed time, but the logic should subtract elapsed time from `keep`. However, the current implementation `max(0, keep - (today - arrived).days)` is actually mathematically correct for standard date arithmetic where `today >= arrived`. Let's re-evaluate strictly: if `arrived` is Jan 1 and `today` is Jan 10, `(today - arrived).days` is 9. `keep` is 10. Result `10 - 9 = 1`. This seems correct.\n\nWait, let's check the edge case where `today` equals `arrived`. Elapsed is 0. Result `10 - 0 = 10`. Correct.\n\nWhat if `today` is before `arrived`? `(today - arrived).days` returns a negative integer. Example: arrived Jan 10, today Jan 1 (previous year or just logic error in input assumption). Say difference is -9 days. `keep - (-9)` = `10 + 9 = 19`. The docstring says ",
+     "example": "example",
+     "function": "days_left",
+     "fact": "After `arrived = date(2027, 1, 1); today = date(2027, 1, 1)`: `days_left(arrived, today)` gives 10, it should give 0.",
+     "test": "from pytest import approx\nfrom parcelkit.dates import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    arrived = date(2027, 1, 1); today = date(2027, 1, 1)\n    got = error(lambda: days_left(arrived, today))\n    assert as_list(got) == as_list(0), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:21: in test_it\n    assert as_list(got) == as_list(0), f\"got {got!r}\"\nE   AssertionError: got 10\nE   assert 10 == 0\nE    +  where 10 = as_list(10)\nE    +  and   0 = as_list(0)\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got 10\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+     "test_holds": false
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 3542,
+   "calls": 5,
+   "seconds": 226.9
+  },
+  {
+   "id": "u06",
+   "title": "How many days are left",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 373,
+   "calls": 1,
+   "seconds": 15.5
+  },
+  {
+   "id": "u07",
+   "title": "The quarter of a year",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "The docstring states '4 for the rest', but the formula `(day.month - 1) // 3 + 1` returns `3` for months October (10) through December (12), as `(10-1)//3 + 1 = 3`, `(12-1)//3 + 1 = 3`. The function fails to return 4 for the fourth quarter.",
+     "example": "Input: date(2023, 10, 15) -> Expected: 4, Actual: 3",
+     "why": "the promise is kept",
+     "setup": "",
+     "look_at": "quarter(date(2023, 10, 15))",
+     "got": "4",
+     "readings": [
+      "4"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 5240,
+   "calls": 9,
+   "seconds": 268.2
+  },
+  {
+   "id": "u07",
+   "title": "The quarter of a year",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "The function returns incorrect values for months greater than or equal to 10. For example, October (month 10) yields 4 + 1 = 5, but the docstring states that 4 should cover 'the rest' (October to December).",
+     "example": "quarter(date(2023, 10)) returns 5 instead of 4.",
+     "why": "the promise is kept",
+     "setup": "from datetime import date",
+     "look_at": "quarter.__code__.co_consts[0](date(2023, 10))",
+     "got": "'TypeError'",
+     "readings": [
+      "'TypeError'"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 4854,
+   "calls": 7,
+   "seconds": 287.3
+  },
+  {
+   "id": "u08",
+   "title": "Do two holidays overlap?",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 374,
+   "calls": 1,
+   "seconds": 15.5
+  },
+  {
+   "id": "u08",
+   "title": "Do two holidays overlap?",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 374,
+   "calls": 1,
+   "seconds": 15.7
+  },
+  {
+   "id": "u09",
+   "title": "Count the store room",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 21,
+     "problem": "The function description claims it returns the difference ('new minus old') for everything that changed. However, the code calculates `c - self.items.get(n, 0)`, where `c` is the new value and `self.items.get(n, 0)` is the old value. This correctly computes (new - old). But if the item existed in `self.items` before with a non-zero count, and the user provides a `counted` dict that does not include this item, the code ignores it based on the `if c != self.items.get(n, 0)` condition inside the comprehension which only iterates over keys present in `counted`. If an item was modified externally (not via `count_again`) and is missing from `counted`, it won't be reported. More critically, if `self.items` has a key `n` with value 5, and `counted` does not have `n`, the loop never checks `n`. The description says 'for everything that changed', implying items added or modified. Items removed (count goes to 0) are handled correctly (c=0 vs old=5). However, consider the case where an item exists in `self.items` but is NOT in `counted`. The comprehension `{n: c - ... for n, c in counted.items() ...}` only iterates keys from `counted`. If `counted` has fewer items than `self.items`, any changes to existing items that are not in `counted` are missed. This contradicts 'for everything that changed' if we assume `counted` represents the current state and we want to find the delta against the old state.",
+     "example": "If self.items = {'apple': 10}, and called with counted={'apple': 5, 'banana': 2}. The code computes change for apple (5-10=-5) and banana (2-0=2). Result: {'apple': -5, 'banana': 2}. Correct.\n\nIf self.items = {'apple': 10}, and called with counted={'apple': 10} (no change intended), the code returns {}. Correct.\n\nThe logic seems sound for finding the diff between old dict and new dict provided. Wait, re-reading line 21: `changes = {n: c - self.items.get(n, 0) for n, c in counted.items() if c != self.items.get(n, 0)}`.\nThis filters out items where the count is the same. It returns a dict of items that differ.\n\nIs there a bug? Let's look closer at the docstring: \"Returns the difference, new minus old, for everything that changed.\" \nCase: `self.items` has 'a': 5. `counted` has 'a': 5. No change. Correct.\nCase: `self.items` has 'a': 5. `counted` does NOT have 'a'. The item is considered removed (new=0). But the loop `for n, c in counted.items()` never visits 'a'. So it doesn't detect the removal. If the intention of `count_again` is to update `self.items` to match `counted` and report changes, then missing keys in `counted` imply a count of 0 (removal). The current code silently ignores missing keys.\n\nTherefore, if `self.items = {'x': 5}` and `counted = {}`, the code returns `{}` and updates `self.items` to `{}`. The change (5 -> 0) is not reported in `changes`. This violates \"for everything that changed\" because a key disappearing is a change.\n\nLine 21 is wrong for inputs where keys are missing from `counted` but present in `self.items`.",
+     "why": "the promise is kept",
+     "setup": "s = Stock({'apple': 10}); c = s.count_again({})",
+     "look_at": "c",
+     "got": "{}",
+     "readings": [
+      "{}"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 7152,
+   "calls": 7,
+   "seconds": 375.7
+  },
+  {
+   "id": "u09",
+   "title": "Count the store room",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/stock.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 1307,
+   "calls": 1,
+   "seconds": 132.0
+  },
+  {
+   "id": "u10",
+   "title": "What has to be ordered",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 21,
+     "problem": "The function ignores the `wanted` quantity when it is zero or negative. If an item is requested with a non-positive amount, the calculation `w - self.items.get(n, 0)` still produces a gap based on the current stock, but logically there should be no order needed (gap should be treated as missing). This causes incorrect results for empty requests or when the limit is exactly zero.",
+     "example": "If wanted={'apple': 0} and stock has 5 apples, the formula yields -5, which is filtered out correctly, but if wanted={'apple': -2}, it yields +3 (incorrectly suggesting an order needed).",
+     "why": "the promise is kept",
+     "setup": "s = Stock(); s.add('apple', 5)",
+     "look_at": "s.to_order({'apple': -2})",
+     "got": "{}",
+     "readings": [
+      "{}"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 3865,
+   "calls": 5,
+   "seconds": 225.0
+  },
+  {
+   "id": "u10",
+   "title": "What has to be ordered",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/stock.py",
+    "first": 22,
+    "last": 22
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 22,
+     "problem": "The code calculates the difference between the wanted amount and current stock, but it does not handle cases where the current stock exceeds the wanted amount. In this scenario, `gap` would be negative (meaning there is a surplus), but the docstring states: 'Items that are not missing are left out.' A negative gap represents an item that is over-ordered or in excess, which contradicts the description of only listing items that are 'missing'.",
+     "example": "If wanted={'A': 5} and self.items['A'] = 10, the function returns {} (skips the item), but logically one might expect to report the surplus or handle the negative gap according to specific business rules not present here. However, strictly following the docstring 'Items that are not missing are left out', a negative gap implies the item is NOT missing, so skipping it is actually consistent with the text. But wait, if `wanted` is 0 and stock is 5, gap is -5. Item is not missing. Skipped. Correct.\n\nLet's re-read carefully: 'Fills every item up to a wanted number of pieces.'\nCase 1: wanted=5, stock=3 -> gap=2 (missing). Kept. Correct.\nCase 2: wanted=5, stock=5 -> gap=0 (exact). Filtered out (`if gap`). Correct (not missing).\nCase 3: wanted=5, stock=7 -> gap=-2 (surplus). Filtered out (`if gap` filters out -2 as well since `-2` is falsy in Python? No! In Python `bool(-2)` is `True`. So it IS kept).\n\nAh, here is the bug. \n`if gap` checks for truthiness.\nIn Python: `bool(0)` is False. `bool(-5)` is True.\nThe line `return {n: gap for n, gap in gaps.items() if gap}` includes items where `gap < 0` (surplus) but excludes items where `gap == 0` (exact).\n\nThe docstring says: 'Items that are not missing are left out.'\nAn item with a surplus is NOT missing. It should be left out.\nBut the code keeps it because `-2` is truthy.\n\nSo, if you want 5 and have 7, the function returns {'A': -2}. This contradicts 'Items that are not missing are left out'.\n\nLine: 22",
+     "function": "Stock.to_order",
+     "fact": "After `s = Stock(); s.add('A', 7); wanted = {'A': 5}`: `s.to_order(wanted)` gives {'A': -2}, it should give {'A': 2}.",
+     "test": "from pytest import approx\nfrom parcelkit.stock import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    s = Stock(); s.add('A', 7); wanted = {'A': 5}\n    got = error(lambda: s.to_order(wanted))\n    assert as_list(got) == as_list({'A': 2}), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:21: in test_it\n    assert as_list(got) == as_list({'A': 2}), f\"got {got!r}\"\nE   AssertionError: got {'A': -2}\nE   assert {'A': -2} == {'A': 2}\nE     \nE     Differing items:\nE     {'A': -2} != {'A': 2}\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got {'A': -2}\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+     "test_holds": false
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 3681,
+   "calls": 5,
+   "seconds": 235.3
+  },
+  {
+   "id": "u11",
+   "title": "Copy a store room for planning",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 21,
+     "problem": "The function ignores all state attributes of `self` (such as an identifier, location, or metadata) and only passes `self.items` to the constructor. If `Stock.__init__` relies on other parameters (e.g., a unique ID) that are not provided, this will crash or produce incorrect copies.",
+     "example": "If Stock objects require an `id`, calling `copy()` will raise TypeError: __init__() missing required positional argument: 'id'.",
+     "function": "Stock.copy",
+     "fact": "After `s = Stock({'a': 1}); s.copy()`: `s.copy()` gives <parcelkit.stock.Stock object at 0xff25d68c8200>, it should give 'Stock'.",
+     "test": "from pytest import approx\nfrom parcelkit.stock import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    s = Stock({'a': 1})\n    s.copy()\n    got = error(lambda: s.copy())\n    assert as_list(got) == as_list('Stock'), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:22: in test_it\n    assert as_list(got) == as_list('Stock'), f\"got {got!r}\"\nE   AssertionError: got <parcelkit.stock.Stock object at 0xff2fcc3bc290>\nE   assert <parcelkit.stock.Stock object at 0xff2fcc3bc290> == 'Stock'\nE    +  where <parcelkit.stock.Stock object at 0xff2fcc3bc290> = as_list(<parcelkit.stock.Stock object at 0xff2fcc3bc290>)\nE    +  and   'Stock' = as_list('Stock')\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got <parcelkit.stock.Stock ob...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+     "test_holds": false
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 5200,
+   "calls": 9,
+   "seconds": 301.1
+  },
+  {
+   "id": "u11",
+   "title": "Copy a store room for planning",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/stock.py",
+    "first": 21,
+    "last": 23
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 22,
+     "problem": "The function assigns `self.items` directly to `other.items`. If `items` is a mutable list (which is standard for such data structures), this creates a shallow copy. Modifications to the items' contents in `other` would affect `self`, or appending/removing items from one list would affect the other, violating the docstring promise that 'Changes in one do not show in the other'.",
+     "example": "If self.items contains lists of item details, mutating those inner lists in the copy will reflect changes in the original Stock object.",
+     "function": "Stock.copy",
+     "fact": "After `s1 = Stock(); s1.add('a', 5); s2 = s1.copy(); s2.take('a', 3)`: `s1.items` gives {'a': 2}, it should give { 'a': 5 }.",
+     "test": "from pytest import approx\nfrom parcelkit.stock import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    s1 = Stock(); s1.add('a', 5); s2 = s1.copy(); s2.take('a', 3)\n    got = error(lambda: s1.items)\n    assert as_list(got) == as_list({ 'a': 5 }), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:21: in test_it\n    assert as_list(got) == as_list({ 'a': 5 }), f\"got {got!r}\"\nE   AssertionError: got {'a': 2}\nE   assert {'a': 2} == {'a': 5}\nE     \nE     Differing items:\nE     {'a': 2} != {'a': 5}\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got {'a': 2}\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+     "test_holds": true
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 3593,
+   "calls": 6,
+   "seconds": 201.4
+  },
+  {
+   "id": "u12",
+   "title": "Write a parcel number in groups",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 1274,
+   "calls": 1,
+   "seconds": 136.1
+  },
+  {
+   "id": "u12",
+   "title": "Write a parcel number in groups",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/labels.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "The logic incorrectly calculates the number of groups. It stops the loop at `len(digits) - size + 1`, causing it to miss trailing characters when the total length isn't a perfect multiple of `size`. For example, '12345' with size=4 produces '12345' instead of '1234 5'.",
+     "example": "Input: '12345', Expected: '1234 5', Actual: '12345'",
+     "why": "nobody promised this",
+     "setup": "",
+     "look_at": "in_groups('12345', 4)",
+     "got": "'1234'",
+     "readings": [
+      ""
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 6802,
+   "calls": 10,
+   "seconds": 418.5
+  },
+  {
+   "id": "u13",
+   "title": "Are two names the same?",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 358,
+   "calls": 1,
+   "seconds": 14.3
+  },
+  {
+   "id": "u13",
+   "title": "Are two names the same?",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/labels.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 20,
+     "problem": "The docstring promises to handle 'extra spaces', but the implementation only calls `.strip()` on each string individually. It fails if the input contains leading/trailing whitespace (handled) but also if there are multiple consecutive spaces between words (e.g., 'John  Doe' vs 'John Doe'). The current logic treats 'John  Doe' and 'John Doe' as different, which contradicts the implication of normalizing names for comparison.",
+     "example": "same_name('John  Doe', 'John Doe') returns False",
+     "function": "same_name",
+     "fact": "After `name1 = 'John  Doe'; name2 = 'John Doe'`: `same_name(name1, name2)` gives False, it should give True.",
+     "test": "from pytest import approx\nfrom parcelkit.labels import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    name1 = 'John  Doe'\n    name2 = 'John Doe'\n    got = error(lambda: same_name(name1, name2))\n    assert as_list(got) == as_list(True), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:22: in test_it\n    assert as_list(got) == as_list(True), f\"got {got!r}\"\nE   AssertionError: got False\nE   assert False == True\nE    +  where False = as_list(False)\nE    +  and   True = as_list(True)\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got False\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+     "test_holds": true
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 2201,
+   "calls": 4,
+   "seconds": 115.8
+  },
+  {
+   "id": "u14",
+   "title": "The first letters of a name",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 1250,
+   "calls": 1,
+   "seconds": 132.0
+  },
+  {
+   "id": "u14",
+   "title": "The first letters of a name",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/labels.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "The function crashes when given an empty string or a string with only whitespace because `name.split(",
+     "example": "",
+     "why": "the promise is kept",
+     "setup": "name = \"maya de wit\"",
+     "look_at": "initials(name)",
+     "got": "'MDW'",
+     "readings": [
+      "'MDW'"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 4195,
+   "calls": 7,
+   "seconds": 211.3
+  },
+  {
+   "id": "u15",
+   "title": "The farthest stop",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "The function returns the wrong type when `stops` is empty. The docstring promises `None`, but `max(..., default=None)` returns `None`. However, if `distance` raises an exception for some reason (e.g., non-float coordinates), the behavior isn't explicitly handled in the description or docstring.",
+     "example": "Calling farthest((0, 0), []) correctly returns None. But if distance is not defined or throws an error, the function crashes instead of returning None.",
+     "why": "the promise is kept",
+     "setup": "from parcelkit.routes import farthest, distance\n# Test with a single stop\ndepot = (0.0, 0.0)\nstop1 = (3.0, 4.0) # Distance should be 5.0\nstops = [stop1]\nlook_at = farthest(depot, stops)",
+     "look_at": "look_at",
+     "got": "(3.0, 4.0)",
+     "readings": [
+      "(3.0, 4.0)"
+     ]
+    },
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "If `distance` raises an exception (e.g., due to invalid input types), the `max` function will propagate the exception instead of handling it gracefully.",
+     "example": "Calling farthest((0, 'a'), [(1, 2)]) will crash with a TypeError.",
+     "why": "the promise is kept",
+     "setup": "import parcelkit.routes as routes\ndepot = (0, 0)\nstops = [(1, 2)]",
+     "look_at": "routes.farthest(depot, stops)",
+     "got": "(1, 2)",
+     "readings": [
+      "(1, 2)"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 10723,
+   "calls": 16,
+   "seconds": 546.1
+  },
+  {
+   "id": "u15",
+   "title": "The farthest stop",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/routes.py",
+    "first": 25,
+    "last": 25
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "Missing handling for an empty list of stops.",
+     "example": "If `stops` is [], the function calls `max()` on an empty sequence, which raises a `ValueError` instead of returning `None` as documented.",
+     "function": "farthest",
+     "fact": "After `depot = (0.0, 0.0); stops = []`: `farthest(depot, stops)` gives 'ValueError', it should give None.",
+     "test": "from pytest import approx\nfrom parcelkit.routes import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    depot = (0.0, 0.0)\n    stops = []\n    got = error(lambda: farthest(depot, stops))\n    assert as_list(got) == as_list(None), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:22: in test_it\n    assert as_list(got) == as_list(None), f\"got {got!r}\"\nE   AssertionError: got 'ValueError'\nE   assert 'ValueError' == None\nE    +  where 'ValueError' = as_list('ValueError')\nE    +  and   None = as_list(None)\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got 'ValueError'\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+     "test_holds": true
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 2690,
+   "calls": 5,
+   "seconds": 129.0
+  },
+  {
+   "id": "u16",
+   "title": "Share stops between drivers",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "The function returns an empty list `[]` when `drivers` is greater than the length of `stops`. This violates the docstring promise that 'every driver gets about the same number' of stops, as drivers beyond the count of stops receive nothing instead of a balanced distribution.",
+     "example": "If there are 3 stops and 5 drivers, drivers 3, 4, and 5 get an empty list.",
+     "why": "the promise is kept",
+     "setup": "stops = [1, 2, 3]; drivers = 5",
+     "look_at": "deal(stops, drivers)",
+     "got": "[[1], [2], [3], [], []]",
+     "readings": [
+      "[[1], [2], [3], [], []]"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 4384,
+   "calls": 7,
+   "seconds": 235.7
+  },
+  {
+   "id": "u16",
+   "title": "Share stops between drivers",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/routes.py",
+    "first": 25,
+    "last": 25
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "The function incorrectly handles cases where the number of stops is less than the number of drivers. In such cases, it returns a list containing empty lists for drivers who would receive no stops (e.g., `deal([1], 3)` returns `[[1], [], []]`), but the docstring implies an even distribution which might be interpreted as raising an error or returning only non-empty lists depending on expected behavior. Additionally, if `stops` is empty and `drivers` > 0, it returns a list of empty lists, which might not be the intended behavior for 'dealing' cards.",
+     "example": "deal([], 3) -> [[]] (only one empty list instead of three), deal([1], 3) -> [[1], [], []]",
+     "why": "the promise is kept",
+     "setup": "stops = []",
+     "look_at": "deal(stops, 3)",
+     "got": "[[], [], []]",
+     "readings": [
+      "[[], [], []]"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 4460,
+   "calls": 7,
+   "seconds": 231.9
+  },
+  {
+   "id": "u17",
+   "title": "All places of a parcel",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 408,
+   "calls": 1,
+   "seconds": 16.4
+  },
+  {
+   "id": "u17",
+   "title": "All places of a parcel",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/tracking.py",
+    "first": 29,
+    "last": 29
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 26,
+     "problem": "The docstring promises to return 'Every place in the order of the journey', but the code appends a place only if it has not been seen before (`if place not in route`). This results in a list of unique places visited in order, not necessarily every single place recorded in the events list (e.g., if a parcel returns to a previous hub, that return trip is ignored).",
+     "example": "Input: [(1, 'A'), (2, 'B'), (3, 'A')]\nExpected Output based on docstring: ['A', 'B', 'A']\nActual Output: ['A', 'B']}",
+     "function": "places",
+     "fact": "After `events = [(1, 'A'), (2, 'B'), (3, 'A')]`: `places(events)` gives 'ValueError', it should give ['A', 'B'].",
+     "test": "from pytest import approx\nfrom parcelkit.tracking import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    events = [(1, 'A'), (2, 'B'), (3, 'A')]\n    got = error(lambda: places(events))\n    assert as_list(got) == as_list(['A', 'B']), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:21: in test_it\n    assert as_list(got) == as_list(['A', 'B']), f\"got {got!r}\"\nE   AssertionError: got 'ValueError'\nE   assert 'ValueError' == ['A', 'B']\nE    +  where 'ValueError' = as_list('ValueError')\nE    +  and   ['A', 'B'] = as_list(['A', 'B'])\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got 'ValueError'\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.02s\n",
+     "test_holds": false
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 3365,
+   "calls": 5,
+   "seconds": 209.8
+  },
+  {
+   "id": "u18",
+   "title": "How many parcels are finished",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 387,
+   "calls": 1,
+   "seconds": 16.2
+  },
+  {
+   "id": "u18",
+   "title": "How many parcels are finished",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/tracking.py",
+    "first": 27,
+    "last": 27
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 382,
+   "calls": 1,
+   "seconds": 15.9
+  },
+  {
+   "id": "u19",
+   "title": "Only the heavy parcels",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/report.py",
+     "line": 24,
+     "problem": "The docstring specifies the filter condition as 'at least `limit` grams', but the function parameter is named `limit` with a default value of 20000 (which implies kilograms based on the title 'heavy parcels'). The code filters using `p[",
+     "example": "grams",
+     "why": "the promise is kept",
+     "setup": "parcels = [{'grams': 19}, {'grams': 20}, {'grams': 20000}]",
+     "look_at": "heavy(parcels)",
+     "got": "[{'grams': 20000}]",
+     "readings": [
+      "[{'grams': 20000}]"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 4294,
+   "calls": 7,
+   "seconds": 207.5
+  },
+  {
+   "id": "u19",
+   "title": "Only the heavy parcels",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/report.py",
+    "first": 26,
+    "last": 26
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [
+    {
+     "file": "parcelkit/report.py",
+     "line": 26,
+     "problem": "The docstring claims to sort by heaviest first (descending order), but the code uses `sorted(...)` which defaults to ascending order (lightest first).",
+     "example": "Input: [{\"grams\": 30}, {\"grams\": 10}]. Expected output: [{\"grams\": 30}, {\"grams\": 10}]. Actual output: [{\"grams\": 10}, {\"grams\": 30}]",
+     "why": "the promise is kept",
+     "setup": "parcels = [{'grams': 10}, {'grams': 30}]",
+     "look_at": "heavy(parcels, limit=20)",
+     "got": "[{'grams': 30}]",
+     "readings": [
+      "[{'grams': 30}]"
+     ]
+    }
+   ],
+   "error": "",
+   "tokens": 4510,
+   "calls": 7,
+   "seconds": 161.7
+  },
+  {
+   "id": "u20",
+   "title": "Running total for the chart",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 410,
+   "calls": 1,
+   "seconds": 17.1
+  },
+  {
+   "id": "u20",
+   "title": "Running total for the chart",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/report.py",
+    "first": 28,
+    "last": 29
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/report.py",
+     "line": 28,
+     "problem": "The function appends the current `total` *before* adding the new `value`. This results in a list where each element is the sum of previous days only, excluding the current day's value. The docstring promises `[1, 2, 3]` becomes `[1, 3, 6]`, but this code would produce `[0, 1, 4]` for that input. To match the docstring, `total += value` must happen before appending.",
+     "example": "Input: [1, 2, 3] -> Current Output: [0, 1, 4] -> Expected Output: [1, 3, 6]",
+     "function": "running_total",
+     "fact": "`running_total([1, 2, 3])` gives [0, 1, 3], it should give [1, 3, 6].",
+     "test": "from pytest import approx\nfrom parcelkit.report import *\n\n\ndef error(call):\n    try:\n        return call()\n    except NameError:\n        raise  # the experiment itself is wrong\n    except Exception as e:\n        return type(e).__name__\n\n\ndef as_list(value):  # (1, 2) and [1, 2] say the same\n    return [as_list(v) for v in value] if isinstance(value, list | tuple) else value\n\n\ndef test_it():\n    pass\n    got = error(lambda: running_total([1, 2, 3]))\n    assert as_list(got) == as_list([1, 3, 6]), f\"got {got!r}\"\n",
+     "output": "F\n=================================== FAILURES ===================================\n___________________________________ test_it ____________________________________\ntest_proof.py:21: in test_it\n    assert as_list(got) == as_list([1, 3, 6]), f\"got {got!r}\"\nE   AssertionError: got [0, 1, 3]\nE   assert [0, 1, 3] == [1, 3, 6]\nE     \nE     At index 0 diff: 0 != 1\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED test_proof.py::test_it - AssertionError: got [0, 1, 3]\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.03s\n",
+     "test_holds": true
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 2426,
+   "calls": 4,
+   "seconds": 134.5
+  }
+ ]
+}

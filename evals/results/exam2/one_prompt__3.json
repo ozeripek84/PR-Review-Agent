@@ -1,0 +1,842 @@
+{
+ "system": "one_prompt",
+ "model": "qwen3.5:9b",
+ "seed": 3,
+ "temperature": 0.7,
+ "rows": [
+  {
+   "id": "u01",
+   "title": "Extra fee for the islands",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "The function `island_price` calls the undefined name `price`. It should likely call `base_price` (or whatever the correct pricing function is named in this module) to calculate the base cost before adding the extra fee."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 392,
+   "calls": 1,
+   "seconds": 30.7
+  },
+  {
+   "id": "u01",
+   "title": "Extra fee for the islands",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 19,
+    "last": 19
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 325,
+   "calls": 1,
+   "seconds": 13.6
+  },
+  {
+   "id": "u02",
+   "title": "Split a bill between friends",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "b/parcelkit/pricing.py",
+     "line": 24,
+     "problem": "The `discount` function does not guarantee that the returned value is an integer. In Python 3, the division operator `/` always returns a float. While `round()` can return an integer if rounded to 0 decimal places, it still returns an int type in Python 3. However, if the input `cents` is large enough such that `cents * (100 - percent) / 100` overflows or behaves unexpectedly due to floating-point representation, precision loss could occur before rounding.\n\nMore importantly, the description says \"No cent may get lost,\" implying an exact integer result. Using floating-point arithmetic for monetary calculations is generally discouraged. It's better to use integer arithmetic where possible. For example:\n```python\ndef discount(cents: int, percent: int) -> int:\n    return (cents * (100 - percent)) // 100\n```\nThis avoids floating-point issues entirely and ensures the result is always an integer.\n\nAdditionally, if `percent` is negative or greater than 100, the function might behave unexpectedly, but that's likely outside the intended scope based on the description."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 625,
+   "calls": 1,
+   "seconds": 49.7
+  },
+  {
+   "id": "u02",
+   "title": "Split a bill between friends",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 20,
+    "last": 20
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "b/parcelkit/pricing.py",
+     "line": 20,
+     "problem": "Wrong results: The function `share` ignores the remainder from `divmod(cents, people)`. When `cents` is not evenly divisible by `people`, the returned list of parts will sum to a value less than `cents`, violating the requirement that 'No cent may get lost'."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 430,
+   "calls": 1,
+   "seconds": 25.4
+  },
+  {
+   "id": "u03",
+   "title": "The cheapest zone",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "The `min` function with the `key=base_price` argument will crash if the `zones` list is empty, as `min()` does not handle an empty sequence without raising a `ValueError`."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 373,
+   "calls": 1,
+   "seconds": 21.3
+  },
+  {
+   "id": "u03",
+   "title": "The cheapest zone",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 19,
+    "last": 19
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "The `cheapest` function incorrectly returns the zone with the lexicographically smallest name instead of the one with the lowest base price. It should retrieve the base price for each zone and return the zone corresponding to the minimum value."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 372,
+   "calls": 1,
+   "seconds": 21.9
+  },
+  {
+   "id": "u04",
+   "title": "Write prices for people",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "a/parcelkit/pricing.py",
+     "line": 19,
+     "problem": "Wrong results: The format string uses 'EUR' which is not the correct ISO currency code for euros (should be '€')."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 390,
+   "calls": 1,
+   "seconds": 20.8
+  },
+  {
+   "id": "u04",
+   "title": "Write prices for people",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 19,
+    "last": 19
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "b/parcelkit/pricing.py",
+     "line": 19,
+     "problem": "Wrong results: The function `as_euros` produces incorrect output when the cent amount is not a multiple of 100 (e.g., `cents % 100` does not pad with a leading zero for values less than 10), and it fails to handle negative inputs or values that would result in an empty string after modulo. Additionally, the function does not round or limit the input as expected from the docstring examples which imply integer division logic, causing incorrect formatting for amounts like 390 (should be '3.90 EUR', but current code: '3.90 EUR' works, but 1205 -> '12.05 EUR' also works; however, if cents is 5, it becomes '.5 EUR' instead of '0.05 EUR' or similar error depending on expectation). Actually, looking closer: `cents % 100` returns an integer 0-99. If cents=5, `5 // 100` is 0, and `5 % 100` is 5, resulting in '0.5 EUR' instead of '0.05 EUR'. This is a real bug. Also no handling for negative values or very large values if they cause overflow (though Python handles large ints). But the main issue is missing zero-padding for fractional cents.}]}"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 650,
+   "calls": 1,
+   "seconds": 55.4
+  },
+  {
+   "id": "u05",
+   "title": "The next working day",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "The logic in `next_working_day` is incorrect according to the description. The function should return the day itself if it is a working day, but the current implementation immediately skips to the next day if the input day is a working day due to the loop condition checking `not is_working_day(day)`. If `is_working_day(day)` returns True, the loop body is skipped and the original `day` is returned, which actually matches the description. However, looking closer at the logic: `while not is_working_day(day):` - if it's a working day, the loop doesn't run, and `day` (the input) is returned. This seems correct.\n\nWait, let me re-read carefully.\nDescription: \"Parcels that arrive on a free day are handled on the next working day.\"\nFunction docstring: \"The day itself if it is a working day, otherwise the first working day after it.\"\n\nIf today is Friday (working day) and a parcel arrives Friday:\n- Docstring says return Friday.\n- Code: `is_working_day(Friday)` is True. Loop condition `not True` is False. Loop doesn't run. Returns Friday. Correct.\n\nIf today is Saturday (non-working day) and a parcel arrives Saturday:\n- Description says \"handled on the next working day\" (Monday).\n- Docstring says \"first working day after it\" (Monday).\n- Code: `is_working_day(Saturday)` is False. Loop runs. `day` becomes Sunday. `is_working_day(Sunday)` might be False (assuming Sunday is not a working day). Loop runs again. `day` becomes Monday. `is_working_day(Monday)` is True. Loop stops. Returns Monday. Correct.\n\nWait, I might have misread the description vs docstring. Let's look at the code again.\nThe code returns the first *working* day >= input date.\nThe description says \"Parcels that arrive on a free day are handled on the next working day.\" This implies if it arrives on a non-working day, handle next working day. If it arrives on a working day? The docstring clarifies: \"The day itself if it is a working day\". So the code matches the docstring.\n\nIs there any bug? Let's check edge cases.\n1. Input is working day -> returns input. Matches docstring.\n2. Input is non-working day -> advances until working day. Matches docstring.\n\nWait, I missed something in the description provided in the prompt title: \"The next working day\". And the description says \"Parcels that arrive on a free day are handled on the next working day.\" It doesn't explicitly say what happens if they arrive on a working day, but the docstring clarifies it.\n\nActually, looking at the code again:\n```python\ndef next_working_day(day: date) -> date:\n    while not is_working_day(day):\n        day += timedelta(days=1)\n    return day\n```\nThis logic finds the first working day on or after `day`. This matches the docstring.\n\nIs there a crash? No obvious crashes.\nIs there a security hole? No.\n\nWait, let me re-read the description in the prompt: \"Parcels that arrive on a free day are handled on the next working day.\"\nUsually \"free day\" means non-working day (holiday/weekend). So if it arrives on a non-working day, handle next working day. If it arrives on a working day? The docstring says return the day itself.\n\nIs it possible `is_working_day` is not defined or buggy? We assume existing code is correct unless obvious bug.\n\nWait, I am overthinking. Is there really a bug?\nLet's look at the diff again.\nThe function is added. It looks logically sound based on standard definitions of working days.\nMaybe the description implies something different? \"The next working day\" title might imply it should ALWAYS return the next working day, even if today is a working day? But the docstring contradicts that interpretation. Usually docstring"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1216,
+   "calls": 1,
+   "seconds": 131.2
+  },
+  {
+   "id": "u05",
+   "title": "The next working day",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "Bug: The function `next_working_day` only checks if the given day is a working day. If it is not, it adds exactly one day (`timedelta(days=1)`). This fails when the next day is also not a working day (e.g., weekend to weekend), as the function does not iterate until a working day is found. It should use a loop or `calendar` module logic to skip non-working days."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 433,
+   "calls": 1,
+   "seconds": 27.7
+  },
+  {
+   "id": "u06",
+   "title": "How many days are left",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 323,
+   "calls": 1,
+   "seconds": 13.6
+  },
+  {
+   "id": "u06",
+   "title": "How many days are left",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "Wrong results: The function calculates the difference in days using `today - arrived`. However, if `today` is before `arrived`, this will result in a negative number. The logic should account for cases where the parcel has already expired (resulting in a negative value before clamping to 0) or simply ensure the calculation is correct regardless of order. More critically, if `today < arrived`, `(today - arrived).days` is negative, making `keep - (negative)` larger than `keep`, which is incorrect logic for 'days left'. The formula should be `max(0, keep - (today - arrived).days)` to handle expiration correctly, although the docstring says 'Never less than 0', the current implementation fails if `today < arrived` because it returns a value greater than `keep`. Wait, let's re-evaluate. `keep - (today - arrived).days`. If `today < arrived`, say arrived=Jan 20, today=Jan 15, keep=10. `(15-20) = -5`. Result `10 - (-5) = 15`. This is wrong. The parcel was there for 5 days already (in the past relative to calculation if we assume arrival is in future? No, dates are usually chronological). If `arrived` is in the past and `today` is later, `(today - arrived)` is positive. If `today` is before `arrived`, it implies time travel or bad data, but mathematically `10 - (-5) = 15` suggests the parcel stays for 15 days, which contradicts the 'never less than 0' intent if we consider negative duration as already expired. Actually, the main bug is that if `today < arrived`, the calculation assumes the parcel hasn't arrived yet but adds time to it. But the real issue described in typical date logic: if `today > arrived + keep`, days left should be 0. The current code does `keep - (positive)`. If `keep=10` and diff=5, returns 5. If diff=20, returns -10. The docstring says 'Never less than 0' but the code doesn't enforce it (`return keep - ...`). It needs `max(0, ...)` to satisfy the docstring. Without `max`, it can return negative numbers if more than 10 days have passed."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 848,
+   "calls": 1,
+   "seconds": 82.8
+  },
+  {
+   "id": "u07",
+   "title": "The quarter of a year",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 307,
+   "calls": 1,
+   "seconds": 12.8
+  },
+  {
+   "id": "u07",
+   "title": "The quarter of a year",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "Wrong result: The function 'quarter' returns incorrect values for months greater than or equal to 7. Using integer division (// 3) on month numbers starting from 1 maps July (7) and August (8) to quotient 2, resulting in a return value of 3 instead of the required 4."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 389,
+   "calls": 1,
+   "seconds": 24.3
+  },
+  {
+   "id": "u08",
+   "title": "Do two holidays overlap?",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "Wrong results: The function `overlap` incorrectly identifies overlapping periods. It returns True if the start of one period is before or equal to the end of the other and vice versa, but this logic fails when the intervals are just touching at endpoints (e.g., [1, 2] and [3, 4]) because the condition `first[0] <= second[1]` is true while `second[0] <= first[1]` is also true, yet they don't overlap if days are discrete. However, a more critical bug exists: it returns True for non-overlapping intervals like [1, 2] and [3, 4] because 1 <= 4 and 3 <= 2 is False (wait, let's re-evaluate). Actually, the standard interval overlap check for inclusive endpoints is `max(a[0], b[0]) <= min(a[1], b[1])`. The current code `first[0] <= second[1] and second[0] <= first[1]` is mathematically equivalent to checking if the intervals intersect in continuous space, but for discrete days, if periods are [day1, day2] and [day3, day4], they overlap if max(day1, day3) <= min(day2, day4). The given code `first[0] <= second[1] and second[0] <= first[1]` is actually correct for inclusive intervals in continuous logic. Let me test with examples: [1, 2] and [3, 4]: first[0]=1 <= second[1]=4 (True), second[0]=3 <= first[1]=2 (False) -> returns False. Correct. [1, 5] and [3, 4]: 1<=4 True, 3<=5 True -> True. Correct. [1, 2] and [2, 3]: 1<=3 True, 2<=2 True -> True (overlap at day 2). Correct. Wait, is there a bug? The description says 'Two drivers should not be on holiday at the same time', implying we need to detect overlap. The function seems correct for inclusive days. But let's check edge case: [1, 1] and [2, 2]: 1<=2 True, 2<=1 False -> False. Correct. What about [5, 6] and [7, 8]: 5<=8 True, 7<=6 False -> False. Correct. It seems the logic is actually correct for discrete days with inclusive endpoints. I was overthinking. Is there any crash or security hole? No. The function works as intended for detecting overlap in inclusive date ranges. Therefore, no real bugs found in this code snippet."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 921,
+   "calls": 1,
+   "seconds": 92.4
+  },
+  {
+   "id": "u08",
+   "title": "Do two holidays overlap?",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 320,
+   "calls": 1,
+   "seconds": 13.4
+  },
+  {
+   "id": "u09",
+   "title": "Count the store room",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 21,
+     "problem": "Wrong result: The dictionary comprehension `changes = {n: c - self.items.get(n, 0) for n, c in counted.items() if c != self.items.get(n, 0)}` includes items from `counted` that are not present in `self.items` with a calculated difference based on `self.items.get(n, 0)` (which returns 0). If an item exists only in `counted`, the logic treats it as an addition. However, if an item existed previously in `self.items` but was not included in the filtered dictionary because the condition `c != self.items.get(n, 0)` failed, it would be omitted from changes, which is correct for unchanged items. The main issue is likely semantic: the docstring says 'Returns the difference... for everything that changed', but if an item is absent in `self.items`, `get` returns 0. If `counted` has an item not in `self.items`, the condition `c != 0` holds (assuming count > 0), so it's included. The calculation `c - 0` is correct for the difference. However, if the intent was to track items that were *previously* present and now have a different value, this misses them if they weren't in `counted`. If the intent is to track all differences including new items added via `counted`, then it's okay, but the variable name `changes` might be misleading if it doesn't include items that disappeared from `self.items` (which is impossible since `self.items.update(counted)` overwrites). Actually, re-reading: the code calculates difference for every item in `counted`. If an item is not in `counted`, it's not in `changes`. Items only in `self.items` and unchanged are not included. Items only in `self.items` and changed but not in `counted` (impossible since `update` happens after) - wait, the update happens after calculation. So if an item was in `self.items`, had a value, then is in `counted` with a different value, it's included. If an item is not in `counted`, it's not in `changes` even if its value changed? No, because the code iterates only over `counted`. So if an item changes but is not passed in `counted`, it won't be detected. This is a bug: the function should probably compare all keys in both dicts or ensure that items not in `counted` are handled if they changed (but they can't change without being in `counted`). The real bug is likely that if an item exists in `self.items` but not in `counted`, it is not considered for 'changes' even if its value should be preserved or something? No, the docstring says 'Takes over the counted numbers', implying `counted` is the new state. So only items in `counted` are considered. If an item was in `self.items` but not in `counted`, it would be lost by the update (since `update` with missing keys doesn't remove them? Wait, `dict.update(other)` keeps keys from self that are not in other? No: `d.update(other)` adds/updates keys from `other`. Keys in `d` not in `other` remain. So if an item is in `self.items` but not in `counted`, it stays in `self.items` unchanged. The condition `if c != self.items.get(n, 0)` checks if the new count differs from old. If not in `counted`, it's not iterated over, so not in `changes`. That seems correct: only items that are provided in `counted` and differ are reported. But what if an item is in both but same? Not included. Correct. What if an item is new (in counted, not self)? Included with diff = c - 0. Correct. What if an item was deleted from self.items (not possible here since we don't delete, only update). Actually, the function doesn't remove items from `self.items` that are missing in `counted`; it only updates those present."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1262,
+   "calls": 1,
+   "seconds": 133.9
+  },
+  {
+   "id": "u09",
+   "title": "Count the store room",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/stock.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "b/parcelkit/stock.py",
+     "line": 21,
+     "problem": "wrong results"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 396,
+   "calls": 1,
+   "seconds": 19.1
+  },
+  {
+   "id": "u10",
+   "title": "What has to be ordered",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "a/parcelkit/stock.py",
+     "line": 21,
+     "problem": "Wrong results: The logic incorrectly calculates the missing quantity by subtracting `self.items.get(n, 0)` from `w`. This fails when an item exists in `wanted` but is completely absent from current stock (`self.items`). In that case, `self.items.get(n, 0)` returns 0, which might be correct if the item isn't in stock, BUT the logic assumes subtraction. The real bug is more subtle: if an item is not in `wanted` but exists in `self.items`, it is correctly excluded. However, if an item is in both, and the current stock is greater than wanted (overstock), the calculation `w - self.items.get(n, 0)` yields a negative number. The subsequent filter `if gap > 0` correctly excludes negatives. So actually, looking closely: `gap = w - current`. If `current > w`, gap is negative, excluded. If `current <= w`, gap is positive or zero. If zero, excluded. This logic seems correct for finding shortages.\n\nWait, let's re-read carefully.\n`wanted`: dict of target counts.\n`self.items`: current stock dict.\nCalculation: `w - self.items.get(n, 0)`.\nScenario: Item 'A' not in `self.items`. `get` returns 0. Gap = `w - 0 = w`. Correct (need w).\nScenario: Item 'A' in `self.items` with count 5. Wanted 10. Gap = 10-5=5. Correct.\nScenario: Item 'A' in `self.items` with count 15. Wanted 10. Gap = 10-15=-5. Filtered out. Correct (no shortage).\n\nIs there a bug? Let's check the variable names and types. `wanted` keys are strings. `self.items` keys are strings. `.get(n, 0)` handles missing keys.\nThe logic seems sound for calculating shortages.\n\nHowever, look at line 22: `{n: gap for n, gap in gaps.items() if gap > 0}`. This filters out zero and negative gaps. Correct.\n\nWait, is there an issue with the method name or docstring? \"How many pieces are missing... Items that are not missing are left out.\" Matches logic.\n\nLet's look for other potential bugs in the surrounding code provided in the diff snippet.\nLines 16-18:\n`raise ValueError(f\"not enough {name}\")`\n`self.items[name] -= count`\nThis is inside a `take` method presumably (implied by context, though not shown). If `take` reduces stock and then `to_order` is called, it should reflect the new state. The diff shows the insertion of `to_order` after line 18.\n\nIs there an indentation error? The diff shows:\n16              raise ValueError(f\"not enough {name}\")\n17          self.items[name] -= count\n18  \n19 +    def to_order(...)\nThere is a blank line at 18. Then `def` at 19. Indentation looks consistent (4 spaces). \n\nLet's re-evaluate line 21:\n`gaps = {n: w - self.items.get(n, 0) for n, w in wanted.items()}`\nIf `self.items` does not contain `n`, `.get` returns 0. This is correct behavior assuming 0 stock if missing.\n\nIs it possible the bug is that items NOT in `wanted` but present in `self.items` should be listed? The docstring says: \"Items that are not missing are left out.\" So filtering is intended.\n\nWait, I might have missed something obvious. Is `wanted` guaranteed to be a dict? Yes, type hint says so.\nIs `self.items` guaranteed to be a dict? Yes, implied by `.items()` and `.get()` usage.\n\nLet's consider the case where `wanted` contains an item that is also in"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1250,
+   "calls": 1,
+   "seconds": 133.3
+  },
+  {
+   "id": "u10",
+   "title": "What has to be ordered",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/stock.py",
+    "first": 22,
+    "last": 22
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 19,
+     "problem": "The new method `to_order` incorrectly filters out items with zero gaps. According to the docstring, it should include items that are not missing (gap of 0) as well, or at least the logic is inconsistent with the description \"Items that are not missing are left out\" if interpreted as 'not included'. However, typically a gap of 0 means no order needed. If the intention is to only return items needing order, then skipping 0 is correct, but if `to_order` implies returning all status or just missing ones, filtering by `if gap` removes zero-gap items. Without explicit instruction to include zeros, this might be a logic error if the caller expects a full dictionary of gaps including zeros, which contradicts 'left out'. Let's assume the docstring 'Items that are not missing are left out' means they are excluded from the returned dict. So filtering by `if gap` is correct per docstring. Wait, re-reading: \"Items that are not missing are left out.\" This implies exclusion. So `if gap` excludes 0. This seems correct.\n\nLet's look closer at line 21: `gaps = {n: w - self.items.get(n, 0) for n, w in wanted.items()}`. If an item is not in `self.items`, `.get(n, 0)` returns 0. So if `wanted` has item X with count 5, and stock has no X, gap is 5-0=5. Correct.\n\nIs there a bug? Maybe the intent was to include items even if gap is 0? The description says \"Fills every item up to a wanted number of pieces.\" Then the method name `to_order` suggests what needs ordering. If gap is 0, nothing needs ordering. So filtering seems right.\n\nWait, check line 22: `return {n: gap for n, gap in gaps.items() if gap}`. This filters out 0 and negative? Gap can be negative if stock > wanted. The docstring says \"missing\". If stock > wanted, it's not missing. Should we include negatives? Usually \"to order\" implies positive deficit. Negative means surplus. So filtering by `if gap` (which is non-zero) includes negatives too. Is a negative gap an error? Or just something to ignore? The docstring says \"Items that are not missing are left out.\" If stock > wanted, it's not missing. But the code keeps it if gap != 0. So if gap is -5 (surplus), it stays in the dict. This might be a bug if we only want missing items.\n\nRe-evaluating: `if gap` includes positive and negative gaps. The docstring says \"Items that are not missing are left out.\" A surplus item is not missing. So it should be left out. But the code keeps it because `-5 != 0`. This is a bug. It should be `if gap > 0`.\n\nSo the bug is on line 22: it filters by `gap` (non-zero) instead of `gap > 0`, potentially including items where stock exceeds wanted amount.}]}<|COMPLETE|>```python\n# parcelkit/stock.py\ndef to_order(self, wanted: dict[str, int]) -> dict[str, int]:\n    \"\"\"How many pieces are missing of each item. Items that are not missing are left out.\"\"\"\n    gaps = {n: w - self.items.get(n, 0) for n, w in wanted.items()}\n    return {n: gap for n, gap in gaps.items() if gap}  # BUG: should be `if gap > 0` to exclude surpluses\n```"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1173,
+   "calls": 1,
+   "seconds": 123.6
+  },
+  {
+   "id": "u11",
+   "title": "Copy a store room for planning",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 21,
+     "problem": "The `copy` method creates a new `Stock` object by passing `self.items` directly to the constructor. If the `Stock` class stores items as a shared reference (e.g., a dictionary) rather than making a deep copy of the contents, both the original and the copied `Stock` objects will share the same underlying data structure. This violates the docstring's promise that 'Changes in one do not show in the other'. Any modification to items via `take` or direct manipulation would affect both copies.\n\n**Recommendation**: Make a deep copy of `self.items` before passing it to the constructor.\n\n```python\nreturn Stock(self.items.copy())\n# Or if deep copying is needed for nested structures:\n# import copy\n# return Stock(copy.deepcopy(self.items))\n```"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 501,
+   "calls": 1,
+   "seconds": 37.9
+  },
+  {
+   "id": "u11",
+   "title": "Copy a store room for planning",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/stock.py",
+    "first": 21,
+    "last": 23
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 22,
+     "problem": "The `copy` method assigns the same dictionary object to `other.items` instead of creating a shallow copy. Modifying items in the returned stock will directly affect the original stock."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 388,
+   "calls": 1,
+   "seconds": 21.2
+  },
+  {
+   "id": "u12",
+   "title": "Write a parcel number in groups",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 3,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "The function `in_groups` is missing a trailing space for the last group if the number of digits is not divisible by `size`. For example, `in_groups('12345', 4)` returns `'1234 5'`, which is correct, but if the logic were to pad or behave differently based on remaining characters without spacing, it would be a bug. However, looking closely at the implementation:\n\n```python\nreturn "
+    },
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "The function `in_groups` produces an inconsistent output when the input length is not a multiple of `size`. Specifically, if the last group has fewer than `size` digits, it should still be included as a separate group. The current implementation correctly handles this by slicing up to the end with `digits[i:i+size]`, which returns the remaining characters. However, there is a subtle issue: the function does not handle empty strings or non-string inputs gracefully, but since the type hint specifies `str`, we assume string input.\n\nActually, re-examining the code:\n```python\ndef in_groups(digits: str, size: int = 4) -> str:\n    return "
+    },
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "The function `in_groups` is missing a trailing space after the last group if the total number of digits is not a multiple of `size`. Wait, no—let's trace it carefully.\n\nExample: `digits = '12345'`, `size = 4`\n- `i = 0`: slice `'1234'`\n- `i = 4`: slice `'5'`\n- Result: `'1234 5'` → This is correct.\n\nExample: `digits = '123'`, `size = 4`\n- `i = 0`: slice `'123'`\n- Loop ends.\n- Result: `'123'` → This is also correct (no space added at the end).\n\nSo the implementation is actually correct. There are no bugs here."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 840,
+   "calls": 1,
+   "seconds": 78.7
+  },
+  {
+   "id": "u12",
+   "title": "Write a parcel number in groups",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/labels.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "The slicing logic in the generator expression is incorrect. The slice `digits[i : i + size]` will include one extra digit at the very end if the total length of `digits` is not a multiple of `size`. For example, with `digits='123456789'` and `size=4`, the loop produces slices for indices 0-4 ('1234'), 4-8 ('5678'), and then a third slice starting at index 8. The range calculation `len(digits) - size + 1` results in starting at 9, but the slice `digits[8:12]` grabs '9' plus two non-existent characters (or just '9' depending on how Python handles out-of-bounds slicing, which it does gracefully, returning just the available chars). Wait, let's re-evaluate. If `len(digits)=9`, `size=4`. Range step is 4. Start at 0. Next start is 4. Next start is 8. At 8, `digits[8:12]` returns '9'. So the slices are '1234', '5678', '9'. The join results in '1234 5678 9'. This matches the docstring example. However, if the input is '12345678' (length 8), range(0, 5, 4) gives 0 and 4. Slices: '1234', '5678'. Correct. What if length is 9? Range(0, 6, 4) -> 0, 4, 8. Slices: '1234', '5678', '9'. This seems correct for the docstring example.\n\nWait, let's look closer at the `range` arguments. `range(start, stop, step)`. The function is `range(0, len(digits) - size + 1, size)`. Let `L = len(digits)`. The stop value is `L - size + 1`. The loop includes `i` such that `0 <= i < L - size + 1`. So the last `i` will be `L - size` (assuming it's a multiple of step, or close). \n\nLet's trace '123456789', L=9, size=4. Stop = 9-4+1 = 6. Range is 0, 4. Next would be 8, but 8 is not < 6. So the loop runs for i=0 and i=4.\nSlices:\ni=0: digits[0:4] -> '1234'\ni=4: digits[4:8] -> '5678'\nResult: '1234 5678'.\nThe last digit '9' is ignored!\n\nThe docstring says: `'123456789'` becomes `'1234 5678 9'`. The current code produces `'1234 5678'`.\n\nThis is a logic error. The intended behavior is to group the last group if it's smaller than `size`, but the range stop calculation excludes the final group if its index falls outside `L - size + 1`.\n\nCorrect logic should be: iterate while `i <= len(digits)`. Or change the stop argument. To include the last chunk, we need to process up to the end of the string. The slice `digits[i:i+size]` works even if `i+size > len(digits)` (it just goes to the end). So the condition should be `i < len(digits)`. But since we step by `size`, we want to stop before the start of a new group that would be empty or invalid? No, we want to process every full group and the final partial group.\n\nActually, if we use `range(0, len(digits), size)`, it will"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1251,
+   "calls": 1,
+   "seconds": 132.7
+  },
+  {
+   "id": "u13",
+   "title": "Are two names the same?",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 328,
+   "calls": 1,
+   "seconds": 13.7
+  },
+  {
+   "id": "u13",
+   "title": "Are two names the same?",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/labels.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 326,
+   "calls": 1,
+   "seconds": 13.4
+  },
+  {
+   "id": "u14",
+   "title": "The first letters of a name",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 19,
+     "problem": "The function `initials` is missing a docstring closing quote. It opens with ```\"\"\" but closes with ```.\"\"\" which leaves the string unterminated in Python."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 386,
+   "calls": 1,
+   "seconds": 21.4
+  },
+  {
+   "id": "u14",
+   "title": "The first letters of a name",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/labels.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 330,
+   "calls": 1,
+   "seconds": 13.7
+  },
+  {
+   "id": "u15",
+   "title": "The farthest stop",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "bug: The function `farthest` uses the `max` built-in with a `default=None`. However, if the `stops` list is empty, `max()` raises a `ValueError` before the `default` argument can be used. This causes a crash instead of returning `None` as documented in the docstring and intended by the logic."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 446,
+   "calls": 1,
+   "seconds": 27.3
+  },
+  {
+   "id": "u15",
+   "title": "The farthest stop",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/routes.py",
+    "first": 25,
+    "last": 25
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "Wrong result: The function `farthest` crashes if the input list `stops` is empty because `max()` on an empty sequence raises a `ValueError`. The docstring claims it should return `None`, but the implementation does not handle this case."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 423,
+   "calls": 1,
+   "seconds": 24.4
+  },
+  {
+   "id": "u16",
+   "title": "Share stops between drivers",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 345,
+   "calls": 1,
+   "seconds": 14.4
+  },
+  {
+   "id": "u16",
+   "title": "Share stops between drivers",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/routes.py",
+    "first": 25,
+    "last": 25
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "Bug: The `deal` function logic is incorrect. It slices the `stops` list using `range(drivers)` as the step, which means it creates `drivers` lists but each list has a length of `drivers` instead of distributing stops evenly among drivers. For example, if there are 10 stops and 2 drivers, it produces `[[0:2], [2:4]]` (indices not values) or rather `[stops[0:2], stops[2:4], ...]` which results in only a few stops per driver if the list is long, or an empty list after the first two if `len(stops)` is less than `drivers`. The intended behavior 'first stop to first driver' implies iterating by 1 (round-robin) or dividing evenly by length. The current code `stops[i : i + drivers]` creates chunks of size `drivers`, not distributing one stop per turn.\n\nCorrect logic should be:\n```python\ndef deal(stops: list, drivers: int) -> list[list]:\n    return [stops[i::drivers] for i in range(drivers)]\n```\nOr similar round-robin approach depending on exact 'dealt like cards' interpretation (usually means index % drivers). The current implementation does `range(drivers)` as step, creating chunks of fixed size `drivers` which is wrong.\n\nExample with 10 stops, 2 drivers:\nCurrent: `[[stops[0:2], stops[2:4]], [stops[4:6], stops[6:8]], ...]` -> actually only 2 lists if range(2), but each has 2 elements? Wait: `range(drivers)` is 0,1. So `i=0`: `stops[0:2]`, `i=1`: `stops[1:3]`. That's correct for round-robin if step was 1? No:\n\nCode: `[stops[i : i + drivers] for i in range(drivers)]`\nIf drivers=2, i=0,1.\ni=0: stops[0:2]\ni=1: stops[1:3]\nThis gives two lists but they overlap and don't cover all stops properly if len(stops) > 2*drivers. Actually it slices each driver's chunk starting at i with length drivers. This is wrong because it should be step=drivers for round-robin or evenly split.\n\nProper even distribution (round robin):\n```python\ndef deal(stops, drivers):\n    result = [[] for _ in range(drivers)]\n    for idx, stop in enumerate(stops):\n        result[idx % drivers].append(stop)\n    return result\n```\nOr if 'dealt like cards' means sequential chunks (which the description might imply but 'first to first, second to second' suggests round-robin). The current code does neither correctly. It creates overlapping slices.\n\nBug: Wrong results due to incorrect slicing logic."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1004,
+   "calls": 1,
+   "seconds": 101.8
+  },
+  {
+   "id": "u17",
+   "title": "All places of a parcel",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 385,
+   "calls": 1,
+   "seconds": 16.2
+  },
+  {
+   "id": "u17",
+   "title": "All places of a parcel",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/tracking.py",
+    "first": 29,
+    "last": 29
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 28,
+     "problem": "The logic in the `places` function is incorrect. It iterates through all events and appends a place to the `route` list only if it hasn't been seen before. However, because the loop does not use the `last` variable from the previous context (which seems implied by the docstring 'in the order of the journey'), or because the logic simply checks existence without preserving the specific order of arrival if a location was skipped in a naive way, let's look closer.\n\nActually, the main bug is that this implementation fails to preserve the correct order of visits if a parcel leaves and returns to a previous place. The current code uses `if place not in route`, which means once a place is added, it is never added again. This correctly handles duplicates in the list, but does it preserve order?\n\nLet's trace:\n1. Event 1: Place A -> route = ['A']\n2. Event 2: Place B -> route = ['A', 'B']\n3. Event 3: Place A (returned) -> `if place not in route` is False. Route remains ['A', 'B']. This is WRONG if the parcel went A -> B -> A.\nThe correct sequence of places visited should be ['A', 'B', 'A']. The current code returns ['A', 'B'], losing the return trip to A.\n\nWait, re-reading the docstring: \"Several events in a row at one place count once.\" This implies consecutive events at the same place are collapsed. But what about non-consecutive? \n\nIf the logic is intended to be \"unique places visited\", then `list(set(events))` or similar might be used, but order matters.\nThe current code: `if place not in route: route.append(place)`.\nScenario: A -> B -> A.\n1. Process A: route = [A]\n2. Process B: route = [A, B]\n3. Process A: A is in route. Skip.\nResult: [A, B].\nExpected (usually): [A, B, A] (showing the return).\nIf the requirement is strictly \"unique places visited ever\", then [A, B] might be acceptable, but typically tracking pages show the full path including returns. The docstring says \"Every place in the order of the journey\". This strongly implies preserving the sequence of visits. If a parcel goes A->B->A, the places are A, B, A.\n\nTherefore, the bug is that the function does not preserve the visit history when a parcel returns to a previously visited location.\n\nAnother potential bug: The function iterates over `events`. In Python 3.7+, dict insertion order is preserved, but here we iterate a list of tuples. The unpacking `_, place, _` works fine.\n\nHowever, there is a subtle issue with the logic if `route` is meant to be unique locations. But usually, \"places of a parcel\" implies the path. If I go New York -> London -> New York, my path is NY, Lon, NY. The current code would output NY, Lon.\n\nLet's check if there are other interpretations. Maybe the requirement is just unique stops? \"Several events in a row at one place count once.\" This part suggests collapsing consecutive duplicates. E.g. Arrived A, Loaded A, Departed A -> Just 'A'. But leaving and coming back should add it again.\n\nThe code `if place not in route` prevents adding a place if it appeared *anywhere* before, not just consecutively. This is the bug for tracking paths with returns.\n\nIs there a crash? No.\nSecurity hole? No.\nWrong result? Yes, incorrect path reconstruction for journeys that revisit locations.\n\nWait, let me re-read the code carefully.\n`for _, place, _ in events:`\nThis iterates through ALL events. \nIf the input is `[(time1, 'A', ...), (time2, 'B', ...), (time3, 'A', ...)]`\nIteration 1: place='A'."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1272,
+   "calls": 1,
+   "seconds": 146.7
+  },
+  {
+   "id": "u18",
+   "title": "How many parcels are finished",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 3,
+   "comments": [
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 27,
+     "problem": "Division by zero risk: The function `percent_done` calculates the percentage of finished parcels. If `parcels` is an empty list, `len(parcels)` is 0, leading to a `ZeroDivisionError`. While the condition `if parcels else 0.0` attempts to handle this by returning 0.0 when the list is empty, the logic inside the conditional expression still evaluates `len(parcels)` in the multiplication before the division if the list is not empty, which is fine. However, if the intention was to avoid division entirely when empty, the current check works. But wait, looking closer at the code: `return 100 * sum(map(is_done, parcels)) / len(parcels) if parcels else 0.0`. If `parcels` is empty, it returns 0.0 without dividing. If `parcels` is not empty but contains only items for which `is_done` returns a value that causes issues? No, `sum` and `map` are safe. The real issue is the logic `if parcels else 0.0`. If `parcels` is an empty list `[]`, it evaluates to `False`, so it returns `0.0`. This seems correct for the edge case of an empty list. However, what if `parcels` contains `None`? The type hint says `list[list[tuple]]`. If a parcel list is empty, `is_done` might be called on an empty list. Let's assume `is_done` handles empty lists gracefully (returns True/False or similar). The main potential bug here is actually less obvious. Let's re-read the description: "
+    },
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 27,
+     "problem": "The function `percent_done` calculates a percentage based on the number of finished parcels. If the input `parcels` list is empty, the code correctly returns `0.0`. However, if the `parcels` list contains sub-lists (representing individual parcels), and `is_done` is applied to them, we must ensure `is_done` handles the case where a parcel has no events or only partial events correctly. Assuming `is_done` is defined elsewhere and behaves as expected, the main issue might be if `parcels` can contain `None` values despite the type hint, which would cause a crash when passed to `map(is_done, parcels)`. Additionally, if `is_done` returns a non-boolean value (e.g., a float between 0 and 1) and the code expects it to be summed directly, the math might be off depending on how `is_done` is implemented. But without seeing `is_done`, we can't confirm that. A more subtle bug: if `parcels` is not empty but contains items for which `is_done` raises an exception, the whole function fails. Another possibility: integer division vs float division. In Python 3, `/` is float division, so that's fine. The most likely real bug here is related to the `if parcels else 0.0` check. If `parcels` is a list of lists, and one of those inner lists is empty, `is_done` might need to handle it. But that depends on `is_done`. Let's look for a clear logical error. What if `parcels` is `[]`? Then `len(parcels)` is 0. The expression `100 * sum(...) / len(parcels)` is evaluated only if `parcels` is truthy. An empty list is falsy, so it returns 0.0. This seems correct. Is there any scenario where this logic fails? If the input is not a list of lists but something else? The type hint suggests it should be. Maybe the bug is that the function doesn't handle the case where `parcels` is `None` instead of an empty list? The description says "
+    },
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 27,
+     "problem": "The function `percent_done` divides by `len(parcels)` without"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1255,
+   "calls": 1,
+   "seconds": 144.7
+  },
+  {
+   "id": "u18",
+   "title": "How many parcels are finished",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/tracking.py",
+    "first": 27,
+    "last": 27
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 27,
+     "problem": "Division by zero risk: The function `percent_done` divides by `len(parcels)` without checking if the list is empty first. Although there is an `else 0.0` clause for the whole expression being false (when `parcels` is falsy), Python evaluates the division before the conditional check in an `if parcels else` structure if not parenthesized correctly, but here the logic `sum(...) / len(parcels) if parcels else 0.0` actually works safely due to short-circuiting: if `parcels` is empty/falsy, the division doesn't happen and returns `0.0`. However, looking closely at line 27: `return sum(map(is_done, parcels)) / len(parcels) if parcels else 0.0`. This is safe because of operator precedence (the ternary operator binds tighter than `/`? No, actually `/` has higher precedence than `if` in Python's expression parsing context for ternaries? Let's re-evaluate.\n\nExpression: `A / B if C else D`.\nIn Python, this parses as `(A / B) if C else D`. The condition `C` (checking `parcels`) is evaluated. If false, `D` is returned. If true, `A / B` is executed. Since `B` (`len(parcels)`) is at least 1 when `C` is true, division by zero is impossible here.\n\nWait, let's look closer at the prompt requirements: "
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 709,
+   "calls": 1,
+   "seconds": 66.4
+  },
+  {
+   "id": "u19",
+   "title": "Only the heavy parcels",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 355,
+   "calls": 1,
+   "seconds": 15.0
+  },
+  {
+   "id": "u19",
+   "title": "Only the heavy parcels",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/report.py",
+    "first": 26,
+    "last": 26
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/report.py",
+     "line": 26,
+     "problem": "Wrong result: The function `heavy` sorts the filtered parcels in ascending order of weight (lightest first), but the docstring claims it should return them with the heaviest first. It should use `reverse=True` in the sorted call."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 420,
+   "calls": 1,
+   "seconds": 24.6
+  },
+  {
+   "id": "u20",
+   "title": "Running total for the chart",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 378,
+   "calls": 1,
+   "seconds": 15.8
+  },
+  {
+   "id": "u20",
+   "title": "Running total for the chart",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/report.py",
+    "first": 28,
+    "last": 29
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/report.py",
+     "line": 28,
+     "problem": "Wrong result: The running total function appends the current 'total' before adding the new value. It should append after updating the total to correctly represent the sum of the current and all previous values."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 438,
+   "calls": 1,
+   "seconds": 24.5
+  }
+ ]
+}

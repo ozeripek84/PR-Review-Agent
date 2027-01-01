@@ -1,0 +1,911 @@
+{
+ "system": "one_prompt",
+ "model": "qwen3.5:9b",
+ "seed": 2,
+ "temperature": 0.7,
+ "rows": [
+  {
+   "id": "t01",
+   "title": "Insurance for parcels",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "The minimum insurance cost is not enforced correctly. The function returns `round(value_cents / 100)`, which for small values (e.g., 50 cents) results in 0 or 1 cent, violating the \"at least 100 cents\" requirement before applying the `min` cap."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 437,
+   "calls": 1,
+   "seconds": 34.4
+  },
+  {
+   "id": "t01",
+   "title": "Insurance for parcels",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 19,
+    "last": 19
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 19,
+     "problem": "The condition for the minimum insurance cost is inverted. The code uses `max(2000, min(100, ...))`, which sets a minimum of 2000 and a maximum of 100, making it impossible to satisfy both. It should be `min(2000, max(100, round(value_cents / 100)))`."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 456,
+   "calls": 1,
+   "seconds": 28.8
+  },
+  {
+   "id": "t02",
+   "title": "Price for several parcels at once",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 23,
+     "problem": "Wrong results in bundle_price logic: The variable 'cents' is calculated using price(zone, grams), which returns a float representing the price. However, the discount function expects an integer or a value that when multiplied by (100 - percent) / 100 and then rounded will result in an integer cents. Using float arithmetic directly here without ensuring proper precision might lead to floating point inaccuracies affecting the total price calculation, especially since 'total' is accumulated as an int. The function should likely ensure 'cents' is treated correctly (e.g., converting to int before operations if that's what price() returns) or handle the discount and rounding appropriately for float values from price(). Additionally, without knowing the exact return type of price(), it's assumed here that using cents directly might cause issues if it's a float. This could lead to incorrect total pricing due to floating point precision errors."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 586,
+   "calls": 1,
+   "seconds": 42.8
+  },
+  {
+   "id": "t02",
+   "title": "Price for several parcels at once",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 22,
+    "last": 22
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 22,
+     "problem": "The function `bundle_price` incorrectly includes the third parcel in the full price calculation. The condition `i <= 2` means indices 0, 1, and 2 (the first three parcels) are charged at full price, whereas the requirement states that only the first two should be full price and starting from the third (index 2), they should be half price."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 482,
+   "calls": 1,
+   "seconds": 28.7
+  },
+  {
+   "id": "t03",
+   "title": "Discount codes",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 2,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 20,
+     "problem": "The new code introduces a dependency on `discount` which is defined later in the same file. While Python allows this (forward reference), it creates a logical ordering issue where the function `with_code` relies on `discount` being available before it can be executed if called directly without reloading, or more critically, if `discount` were to be removed or modified before `with_code`. Additionally, the docstring claims 'unknown codes do nothing', which is handled by returning 0 discount percent via `.get(..., 0)`, but this logic depends on `discount` existing and handling integer inputs correctly. The primary bug here is the forward declaration dependency without an explicit import or definition check, which can lead to confusion or runtime errors in certain static analysis tools or if the file structure changes slightly."
+    },
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 20,
+     "problem": "The function `with_code` uses `discount` before it is defined in the file. In Python, this works due to dynamic scoping and deferred name resolution, but it is poor style and can lead to confusing behavior if the order of definitions changes or if other modules try to inspect the namespace. The correct approach would be to define `discount` before `with_code` or handle the discount logic directly within `with_code` to avoid forward dependency."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 735,
+   "calls": 1,
+   "seconds": 56.7
+  },
+  {
+   "id": "t03",
+   "title": "Discount codes",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 20,
+    "last": 20
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 20,
+     "problem": "Potential index out of range exception: when an unknown discount code is provided, accessing CODES[code.strip().upper()] raises a KeyError instead of handling the 'unknown code gives nothing off' requirement as described in the docstring."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 504,
+   "calls": 1,
+   "seconds": 27.1
+  },
+  {
+   "id": "t04",
+   "title": "Working days between two dates",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 25,
+     "problem": "While loop condition excludes the first day from the count logic if it is a working day, and the description says 'up to and including the last day' but the logic also skips the first day entirely. The function counts working days after the first day, up to and including the last day. This means `first` is never checked. If `first` is a working day, it should be counted according to typical interpretations of 'between', but here it is explicitly excluded by starting the loop with `day < last` and incrementing first. However, looking closer at the docstring: 'Working days after `first`, up to and including `last`.' This implies `first` is NOT included in the count, only days strictly after `first` until `last` (inclusive). The current implementation does exactly that: it increments `day` immediately, so `first` is skipped. Then it checks if the new day is a working day. If `first == last`, the loop condition `day < last` is false immediately, returns 0. This matches 'after first'. So this might be intentional based on the docstring. However, usually 'between two dates' in business contexts includes both endpoints if they are working days. Let's re-read carefully: 'Counts the working days after the first day, up to and including the last day.' Okay, so `first` is excluded by design. The logic seems to match the docstring. Is there a bug then? \nWait, look at the increment: `day += timedelta(days=1)`. If `first` is Monday (working), and `last` is Tuesday (working). Loop starts. `day` becomes Tuesday. Check Tuesday. Count 1. Return 1. Correct per docstring.\nWhat if `first` is Saturday and `last` is Sunday? `is_working_day` should handle that. \nIs there an infinite loop risk? No, dates increase.\nIs there a bug? The logic seems to match the specific (and slightly unusual) requirement in the docstring ('after first'). If the standard expectation was 'inclusive of both', then it's a bug. But I must follow the instructions: Only real bugs like wrong results relative to standard expectations or crashes. If the docstring defines the contract, and code follows it, it's not a bug unless the docstring is misleading about common behavior without stating it. However, often 'between' implies inclusive of both. Let's assume the docstring is the source of truth. \nWait, check the loop condition again. `while day < last`. If `first` and `last` are the same date. Loop doesn't run. Returns 0. Docstring: 'after first'. If dates are same, there are no days 'after' the first. Correct.\nWhat if `first` is a working day? It is not counted. Docstring says 'after'. So correct.\nIs there any other issue? \nMaybe the docstring is wrong and standard behavior is expected? Without external context, I rely on the code matching its own docstring. \nHowever, consider this: if the function is meant to calculate working days in a range [first, last], excluding 'first' is very specific. Is it possible the developer made a mistake and intended to include `first`? If so, that's a logic error (wrong result). But I can't know intent for sure. \nLet's look for other bugs. \nAh, wait. The docstring says "
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1118,
+   "calls": 1,
+   "seconds": 114.5
+  },
+  {
+   "id": "t04",
+   "title": "Working days between two dates",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 26,
+    "last": 28
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 25,
+     "problem": "Wrong results: The loop condition `while day < last` excludes the case where `day == last`. According to the docstring, working days should be counted \"up to and including `last`\". If `first` equals `last`, the function currently returns 0 instead of 1 (if the day is a working day). It should use `while day <= last:`."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 461,
+   "calls": 1,
+   "seconds": 27.8
+  },
+  {
+   "id": "t05",
+   "title": "Last day to complain",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "Wrong results: The bug is in the `can_complain` function. The condition `timedelta(0) <= today - delivered <= timedelta(days=14)` incorrectly handles negative time differences. When `today` is before `delivered`, `today - delivered` is negative. Python evaluates chained comparisons by performing the first comparison and then the second, but since `timedelta` objects do not support direct numeric comparison with integers in a way that short-circuits correctly for negative values in this specific chaining pattern without explicit handling, it might return unexpected results or behave unexpectedly depending on implementation details of comparison. However, the main issue is logical: if the difference is negative (past), the condition `timedelta(0) <= negative_timedelta` evaluates to False, which is correct. But wait, let's re-evaluate. In Python, `a <= b <= c` is equivalent to `a <= b and b <= c`. So `timedelta(0) <= today - delivered <= timedelta(days=14)` translates to `(today - delivered) >= timedelta(0) and (today - delivered) <= timedelta(days=14)`. This correctly excludes negative differences. However, the description says \"The 14th day still counts.\" If `delivered` is Jan 1, then Jan 15 is exactly 14 days later. On Jan 15, `today - delivered` is `timedelta(days=14)`. The condition `<= timedelta(days=14)` includes this. So the logic seems correct for positive differences. But what if `delivered` and `today` are in different months? The `timedelta` calculation handles that correctly. Is there a crash? No. Wrong results? Let's check an edge case: If `today` is exactly 14 days after `delivered`, it should return True. `timedelta(days=14) <= timedelta(days=14)` is True. Correct. What if `today` is 15 days after? `15 <= 14` is False. Correct. What if `today` is before `delivered`? `negative >= 0` is False. Correct. Wait, the bug might be in how the comparison is done with `timedelta`. In Python, comparing `timedelta` objects works as expected. But there is a subtle issue: the function uses `<=` which is correct for inclusive bounds. However, the problem statement says \"until 14 days after\", and the docstring says \"The 14th day still counts.\" This implies inclusive of day 14. The code does `<= timedelta(days=14)`, which is inclusive. So that's correct. Is there a bug then? Let me reconsider the chained comparison with negative numbers. In Python, `timedelta(0) <= negative_timedelta` is False, and `negative_timedelta <= timedelta(days=14)` is True, but since it's an AND operation, the whole expression is False. That's correct behavior for dates before delivery. So where is the bug? Ah, I see now: the chained comparison in Python for `timedelta` objects might not work as expected if the types are mixed, but here they are all `timedelta`. Actually, there is a known issue with chained comparisons involving `timedelta` and integers in some contexts, but here it's `timedelta` vs `timedelta`. Wait, no, `timedelta(0)` is a `timedelta`, `today - delivered` is a `timedelta`, and `timedelta(days=14)` is a `timedelta`. So the comparison should be fine. Perhaps the bug is that the function doesn't handle the case where `delivered` is in the future? But the condition would correctly return False. I think I'm missing something obvious. Let me re-read the code: `return timedelta(0) <= today - delivered <= timedelta(days=14)`. This should work. Unless... oh! The bug is that if `today - delivered` is exactly 14 days, it's included, which is correct. But what if the user expects that complaints are only allowed within a rolling window and the code correctly"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1205,
+   "calls": 1,
+   "seconds": 130.4
+  },
+  {
+   "id": "t05",
+   "title": "Last day to complain",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "Bug: Wrong logic in `can_complain` implementation. The condition `timedelta(hours=14)` is incorrect for a '14 days' rule. It should use `timedelta(days=14)`. Additionally, comparing the result of `today - delivered` (a `timedelta` object) to another `timedelta` using `<=` works, but the original requirement is 14 *days*, not 14 *hours*."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 429,
+   "calls": 1,
+   "seconds": 28.2
+  },
+  {
+   "id": "t06",
+   "title": "Is it a leap year?",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "Wrong results: The logic for determining a leap year is incorrect. While the condition `year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)` mathematically defines a leap year, the order of operations in Python's boolean evaluation means this specific expression evaluates to `True` for any year divisible by 4. Specifically, if `year % 4 == 0` is true, the second part `(year % 100 != 0 or year % 400 == 0)` must be evaluated. However, the logic relies on short-circuiting which works correctly here: if divisible by 4 but not 100, it's a leap year (True or False). If divisible by 4 and 100, it checks 400. Wait, let's re-evaluate carefully. `A and (B or C)`. If A is true, we check B or C. If B is true (not div by 100), result is True. If B is false (div by 100), we check C. If C is true (div by 400), result is True. If C is false, result is False. This logic IS actually correct for leap years. Let me re-read the code again. `return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)`. Test 2000: 2000%4==0 (T), 2000%100!=0 (F), 2000%400==0 (T). F or T is T. T and T is T. Correct. Test 1900: 1900%4==0 (T), 1900%100!=0 (F), 1900%400==0 (F). F or F is F. T and F is F. Correct. Test 2024: 2024%4==0 (T), 2024%100!=0 (T). T or T is T. T and T is T. Correct. The logic seems correct.\n\nWait, I might be misinterpreting the "
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 851,
+   "calls": 1,
+   "seconds": 84.1
+  },
+  {
+   "id": "t06",
+   "title": "Is it a leap year?",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/dates.py",
+    "first": 24,
+    "last": 24
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/dates.py",
+     "line": 24,
+     "problem": "Wrong logic for checking leap years: the function does not account for century years not divisible by 400."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 338,
+   "calls": 1,
+   "seconds": 18.2
+  },
+  {
+   "id": "t07",
+   "title": "Take several items at once",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 380,
+   "calls": 1,
+   "seconds": 15.8
+  },
+  {
+   "id": "t07",
+   "title": "Take several items at once",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/stock.py",
+    "first": 22,
+    "last": 22
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 19,
+     "problem": "Wrong Results: The docstring of `take_all` states that it should \"Raises ValueError if one item is not there\", but the actual implementation calls `self.take(name, count)` which already raises a `ValueError`. However, looking closer at the logic, if one item is missing, the exception from `take` will be raised immediately and the function will stop. This actually matches the docstring's intent for raising an error on the first failure. But wait, let me re-read the description: \"If one of them is missing, nothing is taken.\" The docstring says it raises an error. These are contradictory behaviors. Given the implementation uses `self.take` which raises an error, the behavior is to raise an error on the first missing item, not to take nothing. If the requirement was to take whatever is available and skip missing items, this would be a bug. However, usually \"nothing is taken\" implies partial fulfillment is not allowed or no action is performed. The docstring says \"Raises ValueError\", which matches the `take` method's behavior. So there is a conflict between the description in the PR title/description (\"If one of them is missing, nothing is taken\") and the implementation/docstring (\"Raises ValueError\"). If the intention was to raise an error on any missing item, the docstring is correct but the description is misleading. If the intention was to take what's available, the implementation is wrong. Without more context, assuming the code follows the docstring of raising an error is a reasonable assumption for a \"bug\" if the user expected atomicity or partial success based on the PR description text. However, strictly speaking, if `take` raises ValueError, then `take_all` does exactly that. Is this a bug? The prompt asks to comment on bugs found in new code. The discrepancy between the PR description (\"If one of them is missing, nothing is taken\") and the docstring/implementation (\"Raises ValueError\") constitutes a logic error or specification mismatch. If the user expects \"nothing is taken\" (i.e., do nothing and maybe log, or return early without changing state), but instead an exception is thrown, that's a functional bug relative to the description. Let's assume the description in the PR body is the intended behavior. The code raises an error instead of doing nothing (or perhaps the docstring was updated incorrectly). This is a bug. \n\nWait, let me look closer at the diff. The added method `take_all` calls `self.take`. If `take` raises ValueError when count > available, then `take_all` will raise ValueError on the first item that cannot be taken. The description says \"If one of them is missing, nothing is taken.\" This implies no state change (no items removed) and potentially a return value or error. But if an exception is raised, execution stops. If the requirement was to take what is available and ignore missing ones, it's a bug. If the requirement was to fail fast, the description is wrong. Usually, \"Take several items at once\" implies an atomic operation on the list. If any part fails, the whole thing should probably fail or succeed partially depending on design. The docstring says \"Raises ValueError\", which matches `take`. The description text says \"nothing is taken\". This is a contradiction. I will flag this as a bug due to inconsistency between description and implementation/docstring.\n\nActually, looking at standard practices, often such methods are expected to be atomic or fail-fast. If the description implies partial success (\"nothing is taken\" might mean no items are removed because one failed), but the code raises an exception preventing any removals anyway? No, if `take` removes before checking or checks then removes? The existing `take` method: `if name not in self.items or self.items[name] < count: raise ValueError`. So it checks and raises. If it raised, nothing was removed. So \"nothing is taken\" is technically true in terms of state change if an exception occurs. But raising an exception is different from returning without taking anything (which might imply a return code). The docstring says it raises ValueError. The description says \"If one of them is missing, nothing is taken\". This could be interpreted"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1222,
+   "calls": 1,
+   "seconds": 132.0
+  },
+  {
+   "id": "t08",
+   "title": "Remove empty items",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 21,
+     "problem": "Logic error: iterating over a dict while deleting from it causes items to be skipped. This leads to incorrect behavior (not all empty items will be removed). Use list(self.items) or iterate over a copy of the keys."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 388,
+   "calls": 1,
+   "seconds": 22.4
+  },
+  {
+   "id": "t08",
+   "title": "Remove empty items",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/stock.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 19,
+     "problem": "The `clean` method deletes items from `self.items` while iterating directly over it (`for name in self.items:`). This causes a `RuntimeError: dictionary changed size during iteration"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 377,
+   "calls": 1,
+   "seconds": 20.7
+  },
+  {
+   "id": "t09",
+   "title": "Remember who took something",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 20,
+     "problem": "Method 'take_for' is defined but its implementation calls the non-existent method 'self.take(name, count)' on line 22. This will cause an AttributeError when executed."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 502,
+   "calls": 1,
+   "seconds": 26.7
+  },
+  {
+   "id": "t09",
+   "title": "Remember who took something",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/stock.py",
+    "first": 22,
+    "last": 23
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/stock.py",
+     "line": 19,
+     "problem": "Wrong Results: The 'take_for' method appends the log entry before verifying there are enough items to take. If insufficient items exist, an exception is raised during the subsequent 'self.take' call, but the incorrect log entry has already been recorded."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 517,
+   "calls": 1,
+   "seconds": 28.0
+  },
+  {
+   "id": "t10",
+   "title": "Hide part of a name",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 26,
+     "problem": "The function hides the entire name except for the first letter by replacing all other letters with stars. This is likely a privacy leak since it reveals the initial of every user's name on public tracking pages, which can be used to identify individuals or cross-reference with other data."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 394,
+   "calls": 1,
+   "seconds": 23.3
+  },
+  {
+   "id": "t10",
+   "title": "Hide part of a name",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/labels.py",
+    "first": 26,
+    "last": 26
+   },
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 26,
+     "problem": "Wrong result: The code replaces all letters after the first with asterisks (e.g., 'Maya' becomes 'M***'). This does not match the description which says to show \"the first letter of a name\". The correct logic should likely just be `name[0]` or a truncated version similar to the existing `shorten` function, depending on the intended privacy level. For instance, 'Maya' should probably become 'M...' or just 'M', not 'M***'. This is a functional bug."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 448,
+   "calls": 1,
+   "seconds": 30.2
+  },
+  {
+   "id": "t11",
+   "title": "Read many parcel numbers from a text",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "Using `dict.fromkeys` on the list of matches from `re.findall` destroys the original order of appearance because dictionaries do not preserve insertion order in this context (prior to Python 3.7) and even in Python 3.7+, `re.findall` returns a list that may contain duplicates which are removed by `dict.fromkeys`. However, the main bug here is likely logic error if the intent was to keep order: `dict.fromkeys` removes duplicates but also relies on insertion order which `re.findall` provides, so order is technically kept in Python 3.7+, BUT if there were any non-string elements or other issues could arise. A more critical bug is that `is_valid(c)` checks the whole string 'c', but earlier code suggests a pattern like PK followed by digits and then a letter. If the regex captures correctly, then this should be fine. However, looking at line 16 in the diff context, it uses `found[1]` and `found[2]`, suggesting that parcel numbers might have a structure where checking validity depends on specific characters within the string. The function `find_codes` returns a list of strings but does not ensure uniqueness properly if the dictionary logic is flawed or if the regex matches overlapping patterns incorrectly. Also, using `dict.fromkeys` on an iterable of strings works in Python 3.7+ to preserve order and remove duplicates, so that part might be okay. But wait, the regex pattern is `r"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 690,
+   "calls": 1,
+   "seconds": 58.5
+  },
+  {
+   "id": "t11",
+   "title": "Read many parcel numbers from a text",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/labels.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "BUG: The `set()` constructor in the list comprehension removes duplicates from the extracted parcel numbers before validating them. However, since `re.findall` returns matches in the order they appear in the text, converting this list to a set will randomize their order and remove duplicates entirely. The docstring claims results should be \"in the order of the text\" and \"each once\". While \"each once\" is satisfied by removing duplicates, the ordering requirement is violated because sets are unordered in Python. Additionally, if the same parcel number appears multiple times in the text, `set` reduces them to a single instance, but the iteration order will be arbitrary based on hash values, not the original text order. To fix this, one should iterate over the list returned by `re.findall`, check validity, and then use logic (like a set for uniqueness tracking while preserving insertion order) to maintain order."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 558,
+   "calls": 1,
+   "seconds": 41.4
+  },
+  {
+   "id": "t12",
+   "title": "Postcodes with a check",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 2,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "The function `is_postcode` returns a bool but the return statement evaluates to a regex match object or None, which is truthy/falsy. This causes incorrect logic if the caller checks for truthiness without converting to bool explicitly, though Python's implicit conversion handles this here. However, the docstring says it returns a bool, and while the current implementation technically works due to Python's coercion of None and match objects to bools, it is semantically slightly off since `re.fullmatch` already returns a Match object or None. A more explicit return statement like `return re.fullmatch(...) is not None` is clearer but the current code is functionally correct regarding the boolean result. Wait, looking closer: `re.fullmatch(r"
+    },
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "The function `is_postcode` returns a match object or None, not strictly a bool as the docstring implies. While Python treats these as truthy/falsy, returning the raw result is inconsistent with the type hint `-> bool`. It should be `return re.fullmatch(...) is not None`."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 594,
+   "calls": 1,
+   "seconds": 49.9
+  },
+  {
+   "id": "t12",
+   "title": "Postcodes with a check",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/labels.py",
+    "first": 21,
+    "last": 21
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/labels.py",
+     "line": 21,
+     "problem": "The regex pattern `r\"[0-9]{5}\"` matches a string starting with exactly five digits but does not anchor to the end of the string. This means that a string like '123456' or 'abc12345' would incorrectly be considered a valid postcode if they start with 5 digits, violating the requirement for 'exactly five digits and nothing else'. The pattern should be `r'^[0-9]{5}$'` to ensure the entire string is exactly five digits."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 449,
+   "calls": 1,
+   "seconds": 30.4
+  },
+  {
+   "id": "t13",
+   "title": "Drive back to the depot",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "wrong results due to incorrect argument passing to function 'length'"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 376,
+   "calls": 1,
+   "seconds": 18.6
+  },
+  {
+   "id": "t13",
+   "title": "Drive back to the depot",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/routes.py",
+    "first": 25,
+    "last": 25
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "Wrong results: The function `round_trip` creates a new list `[depot, *route]` and passes it to the `length` function. Since `length` sums distances between consecutive points, this correctly calculates the distance from the depot to the first stop plus the distance between subsequent stops. However, it is missing the return leg from the last stop back to the depot. The tour should end at the depot, not after visiting all stops. To fix this, the function should calculate `length([depot, *route, depot])` instead of `length([depot, *route])`. This change ensures the route is a closed loop starting and ending at the depot."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 499,
+   "calls": 1,
+   "seconds": 34.6
+  },
+  {
+   "id": "t14",
+   "title": "Put urgent stops first",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "Wrong result: The lambda function `lambda s: not s["
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 376,
+   "calls": 1,
+   "seconds": 18.9
+  },
+  {
+   "id": "t14",
+   "title": "Put urgent stops first",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/routes.py",
+    "first": 25,
+    "last": 26
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/routes.py",
+     "line": 25,
+     "problem": "The docstring claims that the function 'Does not change the list it was given', but the code modifies the input list in-place by calling `stops.sort()` before returning it. This contradicts the documented behavior and can lead to unexpected side effects if the caller expects the original order to remain unchanged."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 428,
+   "calls": 1,
+   "seconds": 25.2
+  },
+  {
+   "id": "t15",
+   "title": "Search parcels by town",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 0,
+   "comments": [],
+   "dropped": [],
+   "error": "",
+   "tokens": 365,
+   "calls": 1,
+   "seconds": 15.2
+  },
+  {
+   "id": "t15",
+   "title": "Search parcels by town",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/tracking.py",
+    "first": 27,
+    "last": 27
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 27,
+     "problem": "Wrong results: The function `find_by_place` is vulnerable to SQL injection. It directly interpolates the `place` argument into the SQL query string without any sanitization or parameter binding. If a user provides a malicious `place` value containing quotes or special characters, they could execute arbitrary SQL commands on the database."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 450,
+   "calls": 1,
+   "seconds": 26.5
+  },
+  {
+   "id": "t16",
+   "title": "Parcels that are stuck",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 28,
+     "problem": "The function `is_stuck` incorrectly assumes that if an event list is empty or contains only invalid events, `hours_since` will not return `None`. If `events` is empty, `last` in the helper logic (implied) would be `None`, causing `hours_since` to return `None`. The condition `hours is not None` handles this, but there is a logical inconsistency if `is_done` returns `True` when `events` is empty. More critically, if `events` is empty, the parcel has no status history; assuming it's 'not done' just because there are no events might be incorrect depending on domain rules, but the immediate bug is in the logic flow: if `hours_since` returns `None`, the function short-circuits correctly. However, the description says a parcel is stuck if nothing happened for 48 hours and it is not finished. If `events` is empty, `hours` becomes `None` (per line 22 logic implied), so the function returns `False`. This is correct behavior for an empty list as no time has passed since a 'last' event because there isn't one. Wait, re-reading line 22: `return None if last is None else ...`. If `events` is empty, `last` is `None`, so `hours` is `None`. Then `hours is not None` is false, so the function returns `False`. This seems correct for an empty list. However, there is a potential issue: if the parcel is marked as 'done' in the database but has no events (unlikely), `is_done` might behave unexpectedly. But without seeing `is_done`, we can't judge. The main bug is likely not here unless `hours_since` implementation is different. Let's assume standard logic. Actually, wait: if `events` is empty, `last` is `None`, `hours` is `None`, function returns `False`. Correct.\n\nWait, I missed something. The description says \"nothing has happened for 48 hours\". If there are events but the last one was 50 hours ago, `hours` > 48, and if not done, it's stuck. That works. What if `events` is empty? Then `hours` is `None`, returns `False`. Correct.\n\nIs there a bug? Let's look at line 28 again: `return hours is not None and hours > limit and not is_done(events)`.\nIf `events` is empty, `hours` is `None`, so `hours is not None` is false, returns `False`. Correct.\nIf `events` has one event from 50 hours ago, `hours` = 50, if not done, returns `True`. Correct.\n\nWait, the function name is `is_stuck`. The logic seems sound. But what if `is_done` raises an exception? We don't know its implementation. Assuming it's safe.\n\nPerhaps the bug is that the function does not handle timezone issues? The description mentions \"48 hours\", but if `now` and event times are in different timezones, this could be a bug. However, without seeing the types of `time` in events, we can't confirm. The code uses `datetime`, which can be naive or aware. If mixed, comparison might fail or give wrong results. But that's a data issue, not necessarily a code bug unless `now` and event times are inconsistent.\n\nAnother angle: the function is defined but never used in the provided snippet? That's not a bug, just unused code.\n\nWait, line 25-28 defines `is_stuck`. Line 31 defines `find`. No obvious bugs.\n\nActually, I see a potential logical error. If `events` is empty, should a parcel be considered stuck? The description says \"nothing has happened for 48 hours\". If nothing has ever happened (empty events), then technically \"nothing has happened\" for all time, which includes 48 hours. So it should be stuck if not done. But the code returns `False` because"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1267,
+   "calls": 1,
+   "seconds": 133.6
+  },
+  {
+   "id": "t16",
+   "title": "Parcels that are stuck",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/tracking.py",
+    "first": 28,
+    "last": 28
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 28,
+     "problem": "Wrong result: The `is_stuck` function should return `False` if the parcel is finished. Currently, it only checks `hours > limit`, but ignores whether the last event status was 'finished'. According to the description, a parcel is stuck only if it is not finished and hasn't happened for 48 hours. If the last event was 'finished', even if more than 48 hours have passed, the parcel should not be considered stuck."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 484,
+   "calls": 1,
+   "seconds": 30.7
+  },
+  {
+   "id": "t17",
+   "title": "Time between two events",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 28,
+     "problem": "Wrong results: The code checks `if times` before calling `.total_seconds()` on the result of subtraction. However, `max(times) - min(times)` returns a timedelta object, not an integer or float, so it does not have a `.total_seconds()` method directly in this context if the intention was to use timedelta. Actually, looking closer: `times` is a list of timestamps (datetime objects). Subtracting two datetime objects yields a `timedelta`. The `timedelta` object has a `.total_seconds()` method. However, the logic `if times else 0.0` handles the empty list case correctly. But wait, what if there are fewer than two events? The docstring says \"0.0 if there are fewer than two events\", but the code returns `(max(times) - min(times)).total_seconds() / 60` regardless of whether there is one event or zero events (handled by `if times`). If there is exactly one event, `max(times)` and `min(times)` are the same, resulting in a timedelta of 0 seconds, which divides to 0.0 minutes. This seems correct.\n\nWait, let me re-read the code carefully: `times = [e[0] for e in events]`. Then `(max(times) - min(times))` creates a timedelta. `.total_seconds()` works on timedelta. Division by 60 converts to minutes. The condition `if times else 0.0` handles the empty list case. But the docstring says \"fewer than two events\". If there is 1 event, it calculates the difference which is 0. This is mathematically correct but maybe semantically slightly off if we want to distinguish between 1 event and 0 events? No, the time difference is still 0.\n\nIs there a bug? Let's look at line 28 again: `return (max(times) - min(times)).total_seconds() / 60 if times else 0.0`.\n\nActually, there is a subtle issue with operator precedence or logic? No, parentheses are correct.\n\nLet's check the variable names and types. `events` is `list[tuple]`. `e[0]` assumes the tuple has at least one element. In the `find` function below, it returns `time, place, status`, so `e[0]` is the time. This seems consistent.\n\nWait, look at line 28 again. `max(times) - min(times)` creates a timedelta. Then `.total_seconds()` is called. This is valid Python.\n\nIs there any other bug? What if `events` is empty? `times` is empty. `if times` is false. Returns 0.0. Correct.\nWhat if `events` has one item? `times` has one item. `max` and `min` are the same element. Difference is 0 timedelta. `.total_seconds()` is 0.0. Divided by 60 is 0.0. Correct.\n\nMaybe the bug is that the function name is `minutes_under_way` but it calculates time between first and last event regardless of status? The description says \"Adds the time in minutes between the first and the last event.\" This matches the code.\n\nWait, I might have missed something obvious. Let's look at the imports or context. No imports shown, assuming standard datetime usage.\n\nIs it possible that `times` could be empty even if `events` is not? No, list comprehension handles that.\n\nLet's reconsider the \"fewer than two events\" part of the docstring. If there are 0 events -> 0.0. If there is 1 event -> 0.0. If there are >= 2 events -> calculated time. This seems logically sound.\n\nIs it possible that `times` contains non-datetime objects? The `find` function returns rows from SQLite where the column is `time`. Assuming the schema stores datetimes, this is fine.\n\nWait, I see a potential issue in line 28: `(max(times) - min(times)).total_seconds()"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1261,
+   "calls": 1,
+   "seconds": 133.6
+  },
+  {
+   "id": "t17",
+   "title": "Time between two events",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/tracking.py",
+    "first": 28,
+    "last": 28
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/tracking.py",
+     "line": 28,
+     "problem": "The logic for calculating minutes is incorrect. The expression `(max(times) - min(times))` performs subtraction between `datetime` objects, resulting in a `timedelta`. The `.seconds` attribute of a `timedelta` only returns the number of seconds within the day (0 to 86399), ignoring days and hours. This leads to incorrect results if the time span exceeds one hour."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 471,
+   "calls": 1,
+   "seconds": 29.3
+  },
+  {
+   "id": "t18",
+   "title": "The middle value",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/report.py",
+     "line": 16,
+     "problem": "wrong results"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 386,
+   "calls": 1,
+   "seconds": 18.1
+  },
+  {
+   "id": "t18",
+   "title": "The middle value",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/report.py",
+    "first": 15,
+    "last": 15
+   },
+   "found": false,
+   "noise": 2,
+   "comments": [
+    {
+     "file": "parcelkit/report.py",
+     "line": 16,
+     "problem": "wrong results"
+    },
+    {
+     "file": "parcelkit/report.py",
+     "line": 15,
+     "problem": "wrong results"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 411,
+   "calls": 1,
+   "seconds": 21.5
+  },
+  {
+   "id": "t19",
+   "title": "Growth against the week before",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 2,
+   "comments": [
+    {
+     "file": "parcelkit/report.py",
+     "line": 26,
+     "problem": "wrong results"
+    },
+    {
+     "file": "parcelkit/report.py",
+     "line": 26,
+     "problem": "division by zero"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 388,
+   "calls": 1,
+   "seconds": 20.7
+  },
+  {
+   "id": "t19",
+   "title": "Growth against the week before",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/report.py",
+    "first": 26,
+    "last": 26
+   },
+   "found": true,
+   "noise": 0,
+   "comments": [
+    {
+     "file": "parcelkit/report.py",
+     "line": 26,
+     "problem": "Wrong result due to incorrect percentage calculation formula. The change in percent should be calculated as ((now - before) / before) * 100, not (now - before) / now."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 400,
+   "calls": 1,
+   "seconds": 22.2
+  },
+  {
+   "id": "t20",
+   "title": "Weights in kilograms",
+   "buggy": false,
+   "bug": null,
+   "found": false,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 15,
+     "problem": "The calculation logic is incorrect for floating-point inputs and edge cases. The original formula `max(0, grams - 2000) // 1000` effectively calculated the number of full kilograms exceeding 2kg by treating grams as an integer division. The new formula uses `ceil(kilograms - 2)`, which will incorrectly add a charge for any fractional kilogram (e.g., 101g should be free, but `ceil(0.101)` is 1). It should use `max(0, int(kilograms) - 2)` or similar logic depending on whether partial kilograms are charged as full ones. If the intent is to charge per started kilogram, it should be `ceil(max(0, kilograms - 2))`, but the original code treated grams as an integer count of 1000g blocks implicitly via integer division. The new code changes semantics: if weight is 2.1kg, original logic (using integer math on grams) would treat 2100g -> extra 100g -> 0 extra kg (if using `//`). Wait, let's re-evaluate: Original: `grams=2100` -> `extra = 100`. `-(-100 // 1000)` is `0`. So 2.1kg cost same as 2.0kg? That seems wrong for a 'started' kilogram charge. Let's re-read original: `max(0, grams - 2000)`. If grams=2001, extra=1. `-(-1 // 1000)` is `0`. So original code charged only when weight >= 3000g (extra >= 1000). New code: `ceil(2.1 - 2) = ceil(0.1) = 1`. So new code charges for anything over 2kg, while old code only charged for full additional kilograms starting at 3kg? This is a logic change/bug unless the spec changed. But description says 'Every kilogram that is started above 2 kg costs 110 cents more'. Original code with integer division `// 1000` on a small extra would yield 0, so it didn't implement 'started' correctly either. The original implementation was buggy for 'started' semantics even before this change. However, the new code implements 'started' correctly (`ceil`). But wait, the test cases: home zone base 390. Test 1: 1500g (1.5kg) -> should be base only? Original test expected 390. New code with 1.5: `max(0, ceil(1.5-2)) = max(0, ceil(-0.5)) = max(0, 0) = 0`. Correct. Test 2: 4000g (4kg). Original: extra=2000. `-(-2000//1000)= -(-2)=2`. Total 390+220=610. New code with 4.0: `ceil(4-2)=2`. Total 390+220=610. Both match for these cases. But what about 2500g (2.5kg)? Original: extra=500. `-(-500//1000)= -(-0)=0`. Cost 390. New code: `ceil(2.5-2)=ceil(0.5)=1`. Cost 390+110=500. The semantics changed from 'full kilograms only' to 'any started kilogram'. Is this a bug? The title says 'Every kilogram that is started above 2 kg', which matches new code. But the original code didn't implement that. So the PR fixes a latent bug in pricing logic while changing units. However, there's another issue: the function signature changed from `grams: int` to `kilograms: float`, but callers like `report.py` convert grams to"
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1641,
+   "calls": 1,
+   "seconds": 150.4
+  },
+  {
+   "id": "t20",
+   "title": "Weights in kilograms",
+   "buggy": true,
+   "bug": {
+    "file": "parcelkit/pricing.py",
+    "first": 13,
+    "last": 13
+   },
+   "found": true,
+   "noise": 1,
+   "comments": [
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 15,
+     "problem": "The logic for calculating the additional cost is incorrect. The formula `max(0, ceil(kilograms - 2))` does not correctly implement 'Every kilogram that is started above 2 kg'. For example, if weight is 3.1 kg, `ceil(1.1)` is 2, costing an extra 220 cents. However, the original logic using `grams` treated 2.9kg as just over 2kg (costing 1 extra unit) and 3.0kg as exactly 3kg (costing 1 extra unit). The new code treats any fraction above 2kg as a full kilogram increment due to `ceil`, which changes the pricing model incorrectly compared to the implied 'started above' semantics if interpreted strictly on integer boundaries, but more importantly, it breaks continuity. Specifically, `price("
+    },
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 15,
+     "problem": "Logic error in weight calculation: using `ceil(kilograms - 2)` causes the price to jump for any fractional kilogram above 2kg, whereas the original code (using integer division on grams) only added cost when a full 1000g was crossed. For instance, 2.1kg now costs as if it were 3kg."
+    },
+    {
+     "file": "tests/test_parcelkit.py",
+     "line": 8,
+     "problem": "The test case `assert pricing.price("
+    },
+    {
+     "file": "parcelkit/pricing.py",
+     "line": 15,
+     "problem": "Potential precision issue: using floating point arithmetic (`kilograms - 2`) can lead to unexpected results if the input is a float that should be treated as an integer boundary (e.g., 2.0 might be represented as 1.9999999 in some contexts, though less likely with simple literals). However, the main bug remains the logic difference between grams and kilograms handling."
+    }
+   ],
+   "dropped": [],
+   "error": "",
+   "tokens": 1008,
+   "calls": 1,
+   "seconds": 80.4
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-"""Fills the tables in README.md from evals/results/test. With --check it only says whether they are current.
+"""Fills the tables in README.md from evals/results. With --check it only says whether they are current.
 
 uv run python evals/report.py
 """
@@ -14,14 +14,20 @@ HERE = Path(__file__).parent
 README = HERE.parent / "README.md"
 NAMES = {
     "proof": "**With proof**",
-    "no_proof": "The same suspicions, without proof",
+    "no_proof": "The same agent without proof",
+    "one_prompt": "One prompt with the whole diff",
+}
+FIRST = {
+    "proof_v1": "With proof, first version",
+    "proof": "With proof, as it is now",
+    "no_proof": "The same agent without proof",
     "one_prompt": "One prompt with the whole diff",
 }
 REPEATS = (1, 2, 3)
 
 
-def load(system: str, seed: int) -> list[dict] | None:
-    path = HERE / "results" / "test" / f"{system}__{seed}.json"
+def load(system: str, seed: int, exam: str = "exam2") -> list[dict] | None:
+    path = HERE / "results" / exam / f"{system}__{seed}.json"
     return json.loads(path.read_text(encoding="utf-8"))["rows"] if path.exists() else None
 
 
@@ -76,6 +82,27 @@ def repeat_table() -> str:
     return "\n".join(out)
 
 
+def first_table() -> str:
+    """The exam that showed the faults of the first version."""
+    out = [
+        "| Reviewer | Bugs found, of 20 | In the repeats | Silent on a clean twin, of 20 | In the repeats "
+        "| Wrong comments |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for system, name in FIRST.items():
+        s = score(load(system, 0, "exam1"))
+        again = [score(rows) for n in REPEATS if (rows := load(system, n, "exam1"))]
+        found, quiet = (", ".join(str(a[k]) for a in again) for k in ("found", "quiet"))
+        out.append(f"| {name} | {s['found']} | {found} | {s['quiet']} | {quiet} | {s['noise']} |")
+    return "\n".join(out)
+
+
+def tests_line() -> str:
+    """Of the tests that came with a comment: how many would also pass on right code?"""
+    comments = [c for r in load("proof", 0) if r["buggy"] and r["found"] for c in r["comments"]]
+    return f"{sum(c['test_holds'] for c in comments)} of {len(comments)}"
+
+
 def every_pr() -> str:
     runs = {s: {(r["id"], r["buggy"]): r for r in rows} for s in NAMES if (rows := load(s, 0))}
     some = next(iter(runs.values()))
@@ -102,7 +129,14 @@ def missed() -> str:
 
 def main() -> None:
     text = old = README.read_text(encoding="utf-8")
-    for name, make in {"main": main_table, "repeats": repeat_table, "prs": every_pr, "missed": missed}.items():
+    for name, make in {
+        "main": main_table,
+        "repeats": repeat_table,
+        "prs": every_pr,
+        "missed": missed,
+        "first": first_table,
+        "tests": tests_line,
+    }.items():
         text = re.sub(
             rf"(<!-- {name} -->\n).*?(<!-- /{name} -->)", lambda m, f=make: f"{m[1]}{f()}\n{m[2]}", text, flags=re.S
         )
