@@ -4,7 +4,7 @@ from langgraph.types import Command
 
 from pr_review.baselines import numbered
 from pr_review.change import changed_functions
-from pr_review.review import Proof, Reading, build, review, told, write_test
+from pr_review.review import Proof, Reading, build, review, tidy, told, write_test
 from pr_review.sandbox import run_test
 
 FREE = ("", "delivery_price(5000, 'home')", "0")
@@ -35,7 +35,7 @@ def test_the_same_suspicion_about_clean_code_is_dropped(scripted, free_delivery,
 def test_both_readings_have_to_agree(scripted, free_delivery, tmp_path):
     out, _ = run(free_delivery, False, scripted([(1, "x")], [WRONG], value="0"), tmp_path / "a")
     assert out["comments"] == [] and out["dropped"][0]["why"] == "a second reading expects 0"
-    out, _ = run(free_delivery, True, scripted([(1, "x")], [FREE], promised=False), tmp_path / "b")
+    out, _ = run(free_delivery, True, scripted([(1, "x")], [FREE], value="unknown"), tmp_path / "b")
     assert out["comments"] == [] and out["dropped"][0]["why"] == "nobody promised this"
     out, _ = run(free_delivery, True, scripted([(1, "x")], [FREE], value="2 - 2"), tmp_path / "c")
     assert len(out["comments"]) == 1  # the same value may be written in another way
@@ -114,3 +114,19 @@ def test_the_second_reading_sees_neither_the_code_nor_the_first_answer(scripted,
     schema, text = model.seen[-1]
     assert schema is Reading and "free for orders of 50 euros" in text and "ZONES" in text
     assert "order_cents > 5000" not in text and "12 - 12" not in text and "ZONES[zone]" not in text
+
+
+def test_slips_of_the_pen_are_repaired():
+    def after(setup, look_at, expected):
+        return tuple(tidy(Proof(setup=setup, look_at=look_at, expected=expected), "shares").model_dump().values())
+
+    fine = ("", "shares({})", "{}")
+    assert after(*fine) == fine
+    assert after("", "error(lambda: shares({}))", "{}") == fine  # a value is expected, not an error
+    assert after("shares({})", "1", "{}") == fine  # the call stood in the setup
+    wrapped = ("", "error(lambda: shares({}))", "'ValueError'")
+    assert after("", "shares({})", "ValueError") == after("", "shares({})", "ValueError('no')") == wrapped
+    assert after(*wrapped) == wrapped
+    assert after("", "error(lambda: shares({}))", "'no error'")[1].startswith("error(")
+    left = ("s = Stock()\nerror(lambda: s.shares(5))", "s.items", "{}")
+    assert after(*left) == left  # what an error left behind is a fair question

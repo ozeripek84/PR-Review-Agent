@@ -8,9 +8,9 @@ from pr_review.review import Proof, Reading, Suspicion, Suspicions
 class Scripted:
     """A language model with prepared answers, one list for each form."""
 
-    def __init__(self, suspicions=(), proofs=(), value="0", promised=True):
+    def __init__(self, suspicions=(), proofs=(), value="0"):
         self.suspicions, self.proofs, self.seen = list(suspicions), list(proofs), []
-        self.value, self.promised = value, promised
+        self.value = value
 
     def with_structured_output(self, schema, include_raw):
         outer = self
@@ -25,7 +25,7 @@ class Scripted:
                     parsed = Proof(**dict(zip(("setup", "look_at", "expected"), outer.proofs.pop(0), strict=True)))
                 else:
                     assert schema is Reading
-                    parsed = Reading(reason="", promised=outer.promised, value=outer.value)
+                    parsed = Reading(reason="", value=outer.value)
                 return {"parsed": parsed, "raw": AIMessage("")}
 
         return Form()

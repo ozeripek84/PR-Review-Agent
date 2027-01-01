@@ -44,8 +44,10 @@ class Proof(BaseModel):
 
 class Reading(BaseModel):
     reason: str = Field(description="what the promise says about this input, in one or two sentences")
-    promised: bool = Field(description="false if the promise says nothing about such an input")
-    value: str = Field(description="the value, as Python, for example: 390 or [] or 'ValueError'")
+    value: str = Field(
+        description="the value, as Python, for example: 390 or [] or 'ValueError'. "
+        "The word unknown if no promise speaks about such an input"
+    )
 
 
 class State(TypedDict, total=False):
@@ -76,18 +78,29 @@ halfway through, the order of things, the units, and the code that calls this fu
 
 PROVE = """Turn the suspected bug into one small experiment. Code will run it.
 
-- setup prepares the case. look_at is the value that comes out wrong. expected is the right value.
-- Take expected from the docstring and the description, not from what the code does now.
-- Use plain values of the kind that the function is made for. Never None or a wrong type.
-- Everything in the file of the function is already imported.
-- For an error write look_at as error(lambda: f(x)), which gives the name of the error, and expected as
-  'ValueError'. To see what an error left behind, put error(lambda: f(x)) into setup and look at the rest."""
+setup     Python lines that prepare the case. Often empty.
+look_at   one expression. Its value is compared with expected.
+expected  the right value, taken from the docstring and the description and not from the code.
+
+Use plain values of the kind that the function is made for. Never None or a wrong type. Everything in the
+file of the function is already imported. error(lambda: f(x)) gives the name of the error that f(x) raises.
+
+Example. Promise of first(items): "The first item, or 0 if the list is empty."
+setup: (empty)   look_at: first([])   expected: 0
+
+Example. Promise of Purse.pay(n): "Takes n coins out. If there are not enough: ValueError, nothing changes."
+setup: purse = Purse(5)
+error(lambda: purse.pay(9))
+look_at: purse.coins   expected: 5"""
 
 JUDGE = """Here is a Python file without its code: only names, constants and what every function promises.
 
-Work out the value of the expression from the promises, step by step. Nobody has checked the program, so do
-not guess what it does: say what it has to do. error(lambda: f(x)) gives the name of the error that f(x)
-raises, or 'no error'. If the promises say nothing about such an input, set promised to false."""
+Which value must the expression have if every promise is kept? Nobody has checked the program, so do not
+guess what it does. Say what it has to do. error(lambda: f(x)) gives the name of the error that f(x) raises,
+or 'no error'.
+
+Example. first(items) promises "The first item, or 0 if the list is empty."
+Expression: first([])   reason: the list is empty, so the promise says 0   value: 0"""
 
 TEST = """from {module} import *
 
@@ -110,6 +123,26 @@ def test_it():
 def write_test(module: str, setup: str, look_at: str, expected: str) -> str:
     lines = [f"    {row}" for row in setup.strip().splitlines() if row.strip()]
     return TEST.format(module=module, setup="\n".join(lines) or "    pass", look_at=look_at, expected=expected)
+
+
+ERROR_NAME = re.compile(r"""^['"]?(\w*(?:Error|Exception))\b.*$""")
+WRAPPED = re.compile(r"^error\(lambda: (.*)\)$", re.S)
+
+
+def tidy(proof: Proof, function: str) -> Proof:
+    """Repairs three slips of the pen that change nothing about what is meant."""
+    setup, look_at, expected = (x.strip() for x in (proof.setup, proof.look_at, proof.expected))
+    lines = [row for row in setup.splitlines() if row.strip()]
+    if function not in look_at and lines and re.match(rf"^[\w.()\[\]{{}}'\", :]*\b{function}\(", lines[-1]):
+        names = re.findall(r"^(\w+)\s*=", setup, re.M)
+        if not any(re.search(rf"\b{n}\b", look_at) for n in names):
+            look_at = lines.pop()  # the call stood in the setup, and look_at was only a value
+    if name := ERROR_NAME.match(expected):
+        expected = repr(name[1])
+        look_at = look_at if WRAPPED.match(look_at) else f"error(lambda: {look_at})"
+    elif expected.strip("'\"") != "no error" and (inner := WRAPPED.match(look_at)):
+        look_at = inner[1]  # a value is expected and not an error
+    return Proof(setup="\n".join(lines), look_at=look_at, expected=expected)
 
 
 def told(output: str) -> str:
@@ -184,6 +217,7 @@ def build(model: BaseChatModel, post: Callable[[list[dict]], None] | None = None
             proof = asked(Proof, PROVE, ask + retry)
             if proof is None:
                 return drop("no test that runs")
+            proof = tidy(proof, f.name.split(".")[-1])
             test = write_test(module, proof.setup, proof.look_at, proof.expected)
             outcome = run_test(Path(state["after"]), test)
             if outcome.state in ("failed", "timeout"):
@@ -204,9 +238,10 @@ def build(model: BaseChatModel, post: Callable[[list[dict]], None] | None = None
             f"Title: {state['title']}\nDescription: {state['body']}\n\n{f.outline}\n\n"
             f"Setup\n{proof.setup or 'none'}\n\nExpression\n{proof.look_at}",
         )
-        if not reading or not reading.promised:
+        if not reading or reading.value.strip("'\" .").lower() == "unknown":
             return drop("nobody promised this", test=test, judge=reading.reason if reading else "")
-        same = write_test(module, proof.setup, f"({proof.expected})", reading.value)
+        value = repr(name[1]) if (name := ERROR_NAME.match(reading.value.strip())) else reading.value
+        same = write_test(module, proof.setup, f"({proof.expected})", value)
         if run_test(Path(state["before"]), same).state != "passed" and (
             run_test(Path(state["after"]), same).state != "passed"
         ):
