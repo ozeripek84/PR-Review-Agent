@@ -4,12 +4,13 @@ read -> suspect -> prove -> (next suspicion) ... -> comment -> approve -> post
 
 A language model is good at having suspicions and bad at being right. So a suspicion only chooses an
 input. The program says what it gives for this input. Two readings that see the promises and not the code
-say what it should give. If both readings agree with each other and not with the program, the suspicion
-becomes a comment. Nothing is posted before a person has said yes.
+say what it should give, and a third one decides if they differ. If two readings name the same value and the
+program gives another one, the suspicion becomes a comment. Nothing is posted before a person has said yes.
 """
 
 import operator
 import re
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, TypedDict
@@ -79,7 +80,8 @@ setup     Python lines that prepare the case. Often empty.
 look_at   one expression. Its value shows whether the suspicion is right.
 
 Use exactly the input that the suspicion talks about. Use plain values of the kind that the function is made
-for, never None or a wrong type. Everything in the file of the function is already imported.
+for, in the order in which the file describes them, never None or a wrong type.
+Everything in the file of the function is already imported.
 In the setup, error(lambda: f(x)) catches the error that f(x) raises. look_at needs no such help.
 
 Example. Promise of first(items): "The first item, or 0 if the list is empty." Suspected: crashes if empty.
@@ -124,10 +126,15 @@ def test_it():
 NO_VALUE = "object()"  # equal to nothing, so the test fails and tells what the program gives
 
 
+def number(value: str) -> str:
+    """Nobody writes 0.3333333333333333, so a decimal number only has to be near."""
+    near = re.search(r"\d\.\d", value) and not re.search(r"[\[{(].*[\[{(]", value)
+    return f"approx({value}, abs=0.005)" if near else value
+
+
 def write_test(module: str, setup: str, look_at: str, expected: str = NO_VALUE) -> str:
+    expected = number(expected)
     lines = [f"    {row}" for row in setup.strip().splitlines() if row.strip()]
-    if re.search(r"\d\.\d", expected) and not re.search(r"[\[{(].*[\[{(]", expected):
-        expected = f"approx({expected}, abs=0.005)"  # nobody writes 0.3333333333333333
     return TEST.format(module=module, setup="\n".join(lines) or "    pass", look_at=look_at, expected=expected)
 
 
@@ -162,6 +169,21 @@ def as_python(value: str) -> str:
     except (SyntaxError, ValueError):
         return ""
     return value
+
+
+def same(a: str, b: str) -> bool:
+    """True if two readings name the same value. 0.5 and 0.50 are the same, "no promise" is a value too."""
+    if a == b or not a or not b:
+        return a == b
+    with tempfile.TemporaryDirectory() as empty:
+        return (
+            run_test(
+                Path(empty),
+                f"from datetime import *\nfrom pytest import approx\n\n\ndef test_it():\n"
+                f"    assert ({a}) == {number(b)}\n",
+            ).state
+            == "passed"
+        )
 
 
 def crashed_early(test: str, output: str) -> bool:
@@ -227,7 +249,8 @@ def build(model: BaseChatModel, post: Callable[[list[dict]], None] | None = None
         if any(c["function"] == f.name for c in state["comments"]):
             return {"queue": rest, "dropped": [note | {"why": "this function already has a proven bug"}]}
 
-        ask = f"{_about(state, f)}\n\nSuspected bug in line {s['line']}: {s['problem']}\nExample: {s['example']}"
+        ask = f"{_about(state, f)}\n\nWhat the whole file promises\n\n{f.outline}"
+        ask += f"\n\nSuspected bug in line {s['line']}: {s['problem']}\nExample: {s['example']}"
         module, cost = imports(f.file), {"tokens": 0, "calls": 0}
         after, old = Path(state["after"]), Path(state["before"])
 
@@ -257,32 +280,43 @@ def build(model: BaseChatModel, post: Callable[[list[dict]], None] | None = None
                 continue
             got = told(outcome.output) if outcome.state == "failed" else "nothing, it never comes to an end"
 
-            # Two readings. They see neither the code, nor what it gave, nor the suspicion.
+            # The readings see neither the code, nor what it gave, nor the suspicion. Each gets the same
+            # facts in another order. The first value that two of three name is what should come out.
             case = f"Setup\n{x.setup or 'none'}\n\nExpression\n{x.look_at}"
-            pull = f"Title: {state['title']}\nDescription: {state['body']}\n\n"
-            first = asked(Reading, JUDGE, f"{pull}{f.outline}\n\n{case}")
-            value = as_python(first.value) if first else ""
-            seen = {"look_at": x.look_at, "got": got, "reading": first.value if first else ""}
-            if not value:
+            pull = f"Title: {state['title']}\nDescription: {state['body']}"
+            whole = f"The file without its code\n\n{f.outline}"
+            values, agreed = [], None
+            for parts in ((pull, f.outline, case), (case, whole), (f.promise, case, whole)):
+                reading = asked(Reading, JUDGE, "\n\n".join(parts))
+                value = as_python(reading.value) if reading else ""
+                if any(same(value, v) for v in values):
+                    agreed = value
+                    break
+                values.append(value)
+                test = write_test(module, x.setup, x.look_at, value or NO_VALUE)
+                if len(values) == 1 and value and run_test(after, test).state == "passed":
+                    agreed = value  # the program does what the promise says, no need to ask again
+                    break
+            seen = {"setup": x.setup, "look_at": x.look_at, "got": got, "readings": values}
+            if agreed is None:
+                return drop("the readings do not agree", **seen)
+            if not agreed:
                 why = "nobody promised this"
                 retry += "No promise speaks about this input. Choose an input that the promise talks about."
                 continue
-            test = write_test(module, x.setup, x.look_at, value)
+            test = write_test(module, x.setup, x.look_at, agreed)
             outcome = run_test(after, test)
             if outcome.state == "passed":
                 why = "the promise is kept"
                 retry += f"The program gives {got}, and that is right. Choose another input, closer to the edge."
                 continue
             if outcome.state == "broken":
-                why = "the value of the reading cannot be compared"
+                why = "the value of the readings cannot be compared"
                 continue
             if f.before and run_test(old, test).state != "passed":
                 return drop("the old code does the same", **seen)
-            second = asked(Reading, JUDGE, f"{case}\n\nThe file without its code\n\n{f.outline}")
-            other = as_python(second.value) if second else ""
-            if not other or run_test(after, write_test(module, x.setup, f"({value})", other)).state != "passed":
-                return drop("two readings do not agree", second=second.value if second else "", **seen)
-            fact = f"`{x.look_at}` gives {got}, it should give {value}."
+            after_ = f"After `{'; '.join(x.setup.splitlines())}`: " if x.setup else ""
+            fact = f"{after_}`{x.look_at}` gives {got}, it should give {agreed}."
             comment = note | {"function": f.name, "fact": fact, "test": test, "output": outcome.output}
             return {"queue": rest, "comments": [*state["comments"], comment]} | cost
         return drop(why, **seen)

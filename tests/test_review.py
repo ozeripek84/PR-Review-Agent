@@ -37,10 +37,11 @@ def test_the_readings_decide_and_have_to_agree(scripted, free_delivery, tmp_path
         return out["dropped"][0]["why"] if out["dropped"] else "comment"
 
     assert why(["0", "2 - 2"], "a") == "comment"  # the same value may be written in another way
-    assert why(["0", "390"], "b") == "two readings do not agree"
-    assert why(["7", "0"], "c", buggy=False) == "two readings do not agree"  # one wrong reading is not enough
-    assert why(["no promise"] * 3, "d") == "nobody promised this"
-    assert why(["a positive number"] * 3, "e") == "nobody promised this"
+    assert why(["0", "7", "0"], "b") == "comment"  # two of three
+    assert why(["0", "7", "390"], "c") == "the readings do not agree"
+    assert why(["7", "0", "0"] * 3, "d", buggy=False) == "the promise is kept"  # one wrong reading is not enough
+    assert why(["no promise"] * 6, "e") == "nobody promised this"
+    assert why(["a positive number"] * 6, "f") == "nobody promised this"
 
 
 def test_an_input_without_a_bug_leads_to_another_one(scripted, free_delivery, tmp_path):
