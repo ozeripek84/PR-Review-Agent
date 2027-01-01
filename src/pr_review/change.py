@@ -15,6 +15,7 @@ class Changed:
     code: str
     before: str  # the old version, empty for a new function
     lines: list[int]  # numbers of the changed lines
+    promise: str  # signature and docstring, without the code
     callers: list[str] = field(default_factory=list)
 
     def numbered(self) -> str:
@@ -40,6 +41,12 @@ def _source(path: Path) -> str:
 
 def _cut(source: str, node: ast.AST) -> str:
     return "\n".join(source.splitlines()[node.lineno - 1 : node.end_lineno])
+
+
+def _promise(source: str, node: ast.FunctionDef) -> str:
+    """What the function says about itself. Everything below the docstring is left out."""
+    last = node.body[0].end_lineno if ast.get_docstring(node) else node.body[0].lineno - 1
+    return "\n".join(source.splitlines()[node.lineno - 1 : max(last, node.lineno)])
 
 
 def _is_test(name: Path) -> bool:
@@ -71,7 +78,19 @@ def changed_functions(before: Path, after: Path) -> list[Changed]:
                 continue
             lines = sorted(touched & set(range(node.lineno, node.end_lineno + 1))) or [node.lineno]
             who = callers(after, name, key)
-            out.append(Changed(str(name), key, node.lineno, node.end_lineno, code, earlier, lines, who))
+            out.append(
+                Changed(
+                    str(name),
+                    key,
+                    node.lineno,
+                    node.end_lineno,
+                    code,
+                    earlier,
+                    lines,
+                    _promise(new, node),
+                    who,
+                )
+            )
     return out
 
 

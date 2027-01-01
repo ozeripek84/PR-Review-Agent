@@ -24,7 +24,7 @@ class Scripted:
                     parsed = Proof(test=outer.proofs.pop(0))
                 else:
                     assert schema is Verdict
-                    parsed = Verdict(promised="", fair=outer.fair)
+                    parsed = Verdict(reason="", passes=outer.fair)
                 return {"parsed": parsed, "raw": AIMessage("")}
 
         return Form()

@@ -39,8 +39,8 @@ class Proof(BaseModel):
 
 
 class Verdict(BaseModel):
-    promised: str = Field(description="the words of the docstring that this test checks, or 'nothing'")
-    fair: bool = Field(description="true if the expected result in the test follows from those words")
+    reason: str = Field(description="what the promise says about the input of this test, in one sentence")
+    passes: bool = Field(description="true if a program that keeps the promise passes this test")
 
 
 class State(TypedDict, total=False):
@@ -73,13 +73,14 @@ PROVE = """Write one short pytest test that shows the suspected bug.
 
 - Expect what the docstring and the description promise, not what the code does now.
 - The test must fail if the bug is real, and pass once it is repaired.
+- Check every promise about this case, also what must stay as it was after an error.
 - Use exact values. Import everything that you use. One test function, no mocks, no network, no files."""
 
-JUDGE = """A test fails. Is the test fair?
+JUDGE = """Here is what a function promises, and a test for it. You do not see the code.
 
-It is fair only if the description or the docstring promises the result that the test expects. Work out
-the expected result yourself, step by step, from those words. A test that expects more than was
-promised, or that was calculated wrongly, is not fair."""
+Imagine a program that keeps the promise word for word. Would it pass this test? Work out the result for
+the input of the test from the promise, step by step. Say no if the test was calculated wrongly or asks
+for something that nobody promised."""
 
 
 def _about(state: State, f: Changed) -> str:
@@ -141,13 +142,18 @@ def build(
         )
         tokens, calls, outcome, proof = 0, 0, None, None
         for _ in range(config.MAX_TRIES):
-            retry = f"\n\nYour last test\n{proof.test}\ndid not run:\n{outcome.output}" if outcome else ""
+            retry = ""
+            if outcome:
+                told = f"did not run:\n{outcome.output}"
+                if outcome.state == "passed":
+                    told = "passes on this code, so it shows no bug. Try a better input, or check more."
+                retry = f"\n\nYour last test\n{proof.test}\n{told}"
             proof, used = call(Proof, PROVE, ask + retry)
             tokens, calls = tokens + used["tokens"], calls + 1
             if proof is None:
                 break
             outcome = run_test(Path(state["after"]), proof.test)
-            if outcome.state != "broken":
+            if outcome.state in ("failed", "timeout"):
                 break
         cost = {"tokens": tokens, "calls": calls}
         why = ""
@@ -163,14 +169,21 @@ def build(
                 "dropped": [note | {"why": why, "test": proof.test if proof else ""}],
             } | cost
 
-        verdict, used = call(
-            Verdict, JUDGE, f"{_about(state, f)}\n\nTest\n{proof.test}\n\nResult\n{outcome.output[-600:]}"
-        )
+        # the judge does not see the code, because a wrong program makes a right test look wrong
+        promise = f"Title: {state['title']}\nDescription: {state['body']}\n\n{f.promise}"
+        verdict, used = call(Verdict, JUDGE, f"{promise}\n\nTest\n\n{proof.test}")
         cost = {"tokens": tokens + used["tokens"], "calls": calls + 1}
-        if not (verdict and verdict.fair):
+        if not (verdict and verdict.passes):
             return {
                 "queue": rest,
-                "dropped": [note | {"why": "the test expects too much", "test": proof.test}],
+                "dropped": [
+                    note
+                    | {
+                        "why": "the test expects too much",
+                        "test": proof.test,
+                        "judge": verdict.reason if verdict else "",
+                    }
+                ],
             } | cost
         comment = note | {"function": f.name, "test": proof.test, "output": outcome.output}
         return {"queue": rest, "comments": [*state["comments"], comment]} | cost

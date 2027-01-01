@@ -4,7 +4,7 @@ from langgraph.types import Command
 
 from pr_review.baselines import numbered
 from pr_review.change import changed_functions
-from pr_review.review import Proof, build, review
+from pr_review.review import Proof, Verdict, build, review
 from pr_review.sandbox import run_test
 
 WRONG_TEST = """from parcelkit.pricing import delivery_price
@@ -28,7 +28,7 @@ def test_a_proven_bug_becomes_a_comment(scripted, free_delivery, tmp_path):
 
 
 def test_the_same_suspicion_about_clean_code_is_dropped(scripted, free_delivery, tmp_path):
-    model = scripted([(1, "50 euros exactly is not free")], [free_delivery["test"]])
+    model = scripted([(1, "50 euros exactly is not free")], [free_delivery["test"]] * 2)
     out, _ = run(free_delivery, False, model, tmp_path)
     assert out["comments"] == [] and out["dropped"][0]["why"] == "the test passed"
 
@@ -94,3 +94,10 @@ def test_line_numbers_of_a_diff(free_delivery, tmp_path):
     for row in numbered(place["diff"]).splitlines():
         if row[:4].strip().isdigit():
             assert text[int(row[:4]) - 1] == row[6:]
+
+
+def test_the_judge_never_sees_the_code(scripted, free_delivery, tmp_path):
+    model = scripted([(1, "50")], [free_delivery["test"]])
+    run(free_delivery, True, model, tmp_path)
+    schema, text = model.seen[-1]
+    assert schema is Verdict and "free for orders of 50 euros" in text and "order_cents > 5000" not in text
